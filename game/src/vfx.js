@@ -19,13 +19,15 @@ export function emitImpactBurst(state, x, y, color = '#FFB703', count = 10) {
   }
 }
 
-export function emitComicCallout(state, x, y, text, color = '#FFB703') {
+export function emitComicCallout(state, x, y, text, color = '#FFB703', options = {}) {
   state.vfx.callouts.push({
     x,
     y,
     vy: -48,
     text,
     color,
+    bubble: Boolean(options.bubble),
+    tailDir: options.tailDir || 'down',
     scale: 1.18,
     life: 0.85,
     maxLife: 0.85,

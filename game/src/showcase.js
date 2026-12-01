@@ -44,55 +44,60 @@ function stageCoverScene(state) {
   state.credits = 1;
   state.elapsedTime = 18.4;
 
-  state.player.x = 515;
-  state.player.y = 390;
-  state.player.aimAngle = -0.38;
+  state.player.x = 480;
+  state.player.y = 405;
+  state.player.aimAngle = Math.atan2(268 - 405, 760 - 480);
 
-  // Mid-SNAP-REEL firing a blazing gold cleave arc slicing through 3 enemies.
+  // Mid-SNAP-REEL firing a tapered golden cleave wake with Hero, Chain, and Bell clearly legible.
   state.bell.state = 'snapping';
-  state.bell.snapOriginX = 725;
-  state.bell.snapOriginY = 295;
-  state.bell.snapTargetX = 515;
-  state.bell.snapTargetY = 390;
-  state.bell.x = 588;
-  state.bell.y = 357;
-  state.bell.cleaveWidth = 46;
+  state.bell.snapOriginX = 760;
+  state.bell.snapOriginY = 268;
+  state.bell.snapTargetX = 480;
+  state.bell.snapTargetY = 405;
+  state.bell.x = 642;
+  state.bell.y = 326;
+  state.bell.cleaveWidth = 48;
   state.bell.cleaveActiveTimer = 0.22;
 
   state.vfx.cleaveCorridors.push({
-    x1: 725,
-    y1: 295,
-    x2: 515,
-    y2: 390,
-    width: 46,
+    x1: 760,
+    y1: 268,
+    x2: 480,
+    y2: 405,
+    width: 48,
     life: 0.24,
     maxLife: 0.24,
     overdrive: false,
   });
 
   state.enemies.push(
-    makeEnemy(state, 'skitter', 'SKITTER PIN', 606, 348, 15, 2, 2.7, { hitFlashTimer: 0.14 }),
-    makeEnemy(state, 'lancer', 'VOLT LANCER', 696, 308, 17, 3, 2.65, {
+    makeEnemy(state, 'skitter', 'SKITTER PIN', 575, 358, 15, 2, 2.7, { hitFlashTimer: 0.14 }),
+    makeEnemy(state, 'lancer', 'VOLT LANCER', 705, 295, 17, 3, 2.65, {
       telegraphTimer: 0.28,
       telegraphDuration: 0.68,
-      railAngle: 2.55,
+      railAngle: 2.52,
       hitFlashTimer: 0.12,
     }),
-    makeEnemy(state, 'ward', 'MIRROR WARD', 648, 412, 20, 4, 0.1, { hitFlashTimer: 0.1 }),
-    makeEnemy(state, 'skitter', 'SKITTER PIN', 392, 312, 15, 2, 0.55),
-    makeEnemy(state, 'skitter', 'SKITTER PIN', 224, 188, 15, 2, 0.58),
-    makeEnemy(state, 'mortar', 'SHARD MORTAR', 935, 228, 19, 3, 2.5)
+    makeEnemy(state, 'skitter', 'SKITTER PIN', 758, 262, 15, 2, 2.65, { hitFlashTimer: 0.1 }),
+    makeEnemy(state, 'lancer', 'VOLT LANCER', 180, 170, 17, 3, 0.82, {
+      telegraphTimer: 0.24,
+      telegraphDuration: 0.68,
+      railAngle: Math.atan2(560 - 170, 540 - 180),
+    }),
+    makeEnemy(state, 'ward', 'MIRROR WARD', 940, 485, 20, 4, Math.atan2(405 - 485, 480 - 940)),
+    makeEnemy(state, 'skitter', 'SKITTER PIN', 1060, 175, 15, 2, 2.75),
+    makeEnemy(state, 'mortar', 'SHARD MORTAR', 965, 240, 19, 3, 2.5)
   );
 
   state.projectiles.push(
-    makeProjectile(state, 968, 342, -260, 115, 7.5, 'SHARD MORTAR', 'MORTAR SHARD'),
-    makeProjectile(state, 1052, 458, -245, -95, 7.5, 'SHARD MORTAR', 'MORTAR SHARD')
+    makeProjectile(state, 1020, 335, -260, 115, 7.5, 'SHARD MORTAR', 'MORTAR SHARD'),
+    makeProjectile(state, 1085, 415, -245, -95, 7.5, 'SHARD MORTAR', 'MORTAR SHARD')
   );
 
   state.mortars.push({
     id: state.nextEntityId++,
-    x: 372,
-    y: 482,
+    x: 340,
+    y: 505,
     radius: 56,
     elapsed: 0.78,
     fuse: 1.05,
@@ -102,20 +107,22 @@ function stageCoverScene(state) {
   });
 
   state.shards.push(
-    makeShard(state, 568, 434),
-    makeShard(state, 636, 286),
-    makeShard(state, 550, 318)
+    makeShard(state, 545, 442),
+    makeShard(state, 605, 288),
+    makeShard(state, 690, 370),
+    makeShard(state, 518, 326),
+    makeShard(state, 795, 224)
   );
 
-  emitShockwaveRing(state, 606, 348, 76, '#FFB703');
-  emitShockwaveRing(state, 696, 308, 64, '#FFB703');
-  emitShowcaseSparkFan(state, 606, 348, '#FFB703', 14, 0.085);
-  emitShowcaseSparkFan(state, 696, 308, '#F02835', 12, 0.085);
-  emitShowcaseSparkFan(state, 648, 412, '#FFE082', 10, 0.075);
+  emitShockwaveRing(state, 575, 358, 76, '#FFB703');
+  emitShockwaveRing(state, 705, 295, 64, '#FFB703');
+  emitShowcaseSparkFan(state, 575, 358, '#FFB703', 14, 0.085);
+  emitShowcaseSparkFan(state, 705, 295, '#F02835', 12, 0.085);
+  emitShowcaseSparkFan(state, 758, 262, '#FFE082', 10, 0.075);
 
-  emitComicCallout(state, 650, 224, 'POINT-BLANK SNAP x6! +1,200', '#FFB703');
-  emitComicCallout(state, 782, 376, 'CLANG!', '#F5EEE0');
-  emitComicCallout(state, 428, 562, 'GRAZE +200!', '#1D6BFF');
+  emitComicCallout(state, 650, 212, 'POINT-BLANK SNAP x6! +1,200', '#FFB703');
+  emitComicCallout(state, 815, 345, 'CLANG!', '#F5EEE0');
+  emitComicCallout(state, 405, 558, 'GRAZE +200!', '#1D6BFF');
 }
 
 function stageTitleScene(state) {
@@ -266,7 +273,8 @@ function stageBossScene(state) {
   emitShockwaveRing(state, 678, 338, 118, '#FFB703');
   emitShowcaseSparkFan(state, 678, 338, '#FFB703', 18, 0.095);
   emitComicCallout(state, 492, 344, 'OVERDRIVE x8!', '#FFB703');
-  emitComicCallout(state, 405, 558, 'GRAZE +400!', '#1D6BFF');
+  emitComicCallout(state, 405, 558, 'GRAZE +400!', '#5CE1FF');
+  emitComicCallout(state, 845, 218, 'MELT DOWN!', '#14161F', { bubble: true, tailDir: 'down-left' });
 }
 
 function stageGameOverScene(state) {

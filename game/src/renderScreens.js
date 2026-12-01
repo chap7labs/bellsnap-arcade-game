@@ -6,7 +6,7 @@ const FONT_BASE = 'system-ui, sans-serif';
 
 export function renderTitleAttractScreen(ctx, state) {
   const card = { x: 250, y: 74, w: 780, h: 572 };
-  const startButton = { x: 430, y: 568, w: 420, h: 54 };
+  const startButton = { x: 400, y: 564, w: 480, h: 60 };
   state.uiRects = { ...(state.uiRects || {}), startButton };
 
   ctx.save();
@@ -14,67 +14,67 @@ export function renderTitleAttractScreen(ctx, state) {
   ctx.fillRect(0, ARENA_CONFIG.marqueeHeight, ARENA_CONFIG.width, ARENA_CONFIG.height - ARENA_CONFIG.marqueeHeight);
   drawShadowCard(ctx, card, '#FDF8EC', '#14161F', 4, 14, 8);
 
-  drawTitleEmblemBell(ctx, 640, 128, Math.sin(state.elapsedTime * 3.2) * 0.16);
+  drawTitleEmblemBell(ctx, 640, 124, Math.sin(state.elapsedTime * 3.2) * 0.16, 1.25);
 
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.font = `900 66px ${FONT_BASE}`;
+  ctx.font = `900 78px ${FONT_BASE}`;
   ctx.fillStyle = '#F02835';
   ctx.fillText('BELLSNAP', 645, 204);
-  ctx.lineWidth = 8;
+  ctx.lineWidth = 9;
   ctx.strokeStyle = '#14161F';
-  ctx.strokeText('BELLSNAP', 640, 199);
+  ctx.strokeText('BELLSNAP', 640, 198);
   ctx.fillStyle = '#FFB703';
-  ctx.fillText('BELLSNAP', 640, 199);
+  ctx.fillText('BELLSNAP', 640, 198);
 
   ctx.fillStyle = '#14161F';
   ctx.font = `900 15px ${FONT_BASE}`;
-  ctx.fillText('TETHER-BELL RISK-CHAIN ARENA', 640, 246);
+  ctx.fillText('TETHER-BELL RISK-CHAIN ARENA', 640, 248);
 
   const rules = [
-    { step: '1. SWING BELL', sub: 'WASD / ARROWS · 148px ORBIT', color: '#FFB703', icon: 'bell' },
-    { step: '2. SNAP-REEL', sub: 'SPACE / LMB · CLEAVE + SHARDS', color: '#F02835', icon: 'snap' },
-    { step: '3. GRAZE FOR x8', sub: 'SHIFT / RMB · NEAR-MISS CHAIN', color: '#1D6BFF', icon: 'dash' },
+    { step: '1. SWING', sub: 'WASD / ARROWS', color: '#FFB703', icon: 'bell' },
+    { step: '2. SNAP-REEL', sub: 'SPACE / LMB', color: '#F02835', icon: 'snap' },
+    { step: '3. GRAZE x8', sub: 'SHIFT / RMB', color: '#1D6BFF', icon: 'dash' },
   ];
   rules.forEach((rule, i) => {
-    const r = { x: card.x + 28 + i * 246, y: 272, w: 232, h: 72 };
-    drawBox(ctx, r, '#EFE6D2', '#14161F', 2.5, 8);
+    const r = { x: card.x + 26 + i * 248, y: 268, w: 234, h: 82 };
+    drawBox(ctx, r, '#EFE6D2', '#14161F', 2.8, 9);
     ctx.fillStyle = rule.color;
     ctx.fillRect(r.x + 7, r.y + 8, 8, r.h - 16);
-    drawRuleBadgeIcon(ctx, r.x + 33, r.y + 23, rule.icon);
+    drawRuleBadgeIcon(ctx, r.x + 40, r.y + 41, rule.icon);
     ctx.textAlign = 'left';
     ctx.fillStyle = '#14161F';
-    ctx.font = `900 16px ${FONT_BASE}`;
-    ctx.fillText(rule.step, r.x + 50, r.y + 24);
+    ctx.font = `900 20px ${FONT_BASE}`;
+    ctx.fillText(rule.step, r.x + 66, r.y + 29);
     ctx.fillStyle = '#575046';
-    ctx.font = `700 11px ${FONT_BASE}`;
-    ctx.fillText(rule.sub, r.x + 22, r.y + 51);
+    ctx.font = `800 13px ${FONT_BASE}`;
+    ctx.fillText(rule.sub, r.x + 66, r.y + 56);
   });
 
-  const tbl = { x: card.x + 150, y: 362, w: 480, h: 186 };
-  drawBox(ctx, tbl, '#F5EEE0', '#14161F', 2.5, 8);
+  const tbl = { x: card.x + 120, y: 368, w: 540, h: 178 };
+  drawBox(ctx, tbl, '#F5EEE0', '#14161F', 2.8, 9);
   ctx.textAlign = 'center';
   ctx.fillStyle = '#14161F';
-  ctx.font = `900 14px ${FONT_BASE}`;
-  ctx.fillText('CABINET HIGH SCORES · TOP 5', 640, tbl.y + 20);
+  ctx.font = `900 15px ${FONT_BASE}`;
+  ctx.fillText('CABINET HIGH SCORES · TOP 3', 640, tbl.y + 22);
 
-  (state.highScores || []).slice(0, 5).forEach((entry, i) => {
-    const rowY = tbl.y + 48 + i * 28;
+  (state.highScores || []).slice(0, 3).forEach((entry, i) => {
+    const rowY = tbl.y + 58 + i * 40;
     ctx.fillStyle = i === 0 ? '#F02835' : '#14161F';
-    ctx.font = `800 15px ${FONT_BASE}`;
+    ctx.font = `900 22px ${FONT_BASE}`;
     ctx.textAlign = 'left';
-    ctx.fillText(`#${i + 1}  ${entry.initials}`, tbl.x + 34, rowY);
+    ctx.fillText(`#${i + 1}  ${entry.initials}`, tbl.x + 36, rowY);
     ctx.textAlign = 'center';
-    ctx.fillText(`WAVE ${String(entry.wave).padStart(2, '0')}`, tbl.x + 240, rowY);
+    ctx.fillText(`WAVE ${String(entry.wave).padStart(2, '0')}`, tbl.x + 270, rowY);
     ctx.textAlign = 'right';
-    ctx.fillText(formatScore(entry.score), tbl.x + tbl.w - 34, rowY);
+    ctx.fillText(formatScore(entry.score), tbl.x + tbl.w - 36, rowY);
   });
 
-  drawShadowCard(ctx, startButton, '#FFB703', '#14161F', 3, 10, 4);
+  drawShadowCard(ctx, startButton, '#FFB703', '#14161F', 3.4, 10, 5);
   ctx.textAlign = 'center';
   ctx.fillStyle = '#14161F';
-  ctx.font = `900 20px ${FONT_BASE}`;
-  ctx.fillText('[SPACE / CLICK] START · 1 CREDIT', 640, startButton.y + 28);
+  ctx.font = `900 23px ${FONT_BASE}`;
+  ctx.fillText('[SPACE / CLICK] START · 1 CREDIT', 640, startButton.y + 31);
   ctx.restore();
   return startButton;
 }
@@ -83,8 +83,8 @@ export function renderGameOverDebrief(ctx, state) {
   const palette = BIOME_PALETTES[state.biome] || BIOME_PALETTES.ivory;
   const isFurnace = state.biome === 'furnace';
   const report = buildFatalHitReport(state);
-  const card = { x: 548, y: 78, w: 668, h: 550 };
-  const retryButton = { x: card.x + 114, y: card.y + 474, w: 440, h: 52 };
+  const card = { x: 548, y: 74, w: 668, h: 562 };
+  const retryButton = { x: card.x + 84, y: card.y + 482, w: 500, h: 58 };
   state.uiRects = { ...(state.uiRects || {}), retryButton };
 
   ctx.save();
@@ -93,21 +93,21 @@ export function renderGameOverDebrief(ctx, state) {
 
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.font = `900 46px ${FONT_BASE}`;
+  ctx.font = `900 54px ${FONT_BASE}`;
   ctx.fillStyle = '#14161F';
-  ctx.fillText('GAME OVER', card.x + card.w * 0.5 + 3, card.y + 47);
-  ctx.lineWidth = 5;
+  ctx.fillText('GAME OVER', card.x + card.w * 0.5 + 3, card.y + 49);
+  ctx.lineWidth = 6;
   ctx.strokeStyle = '#14161F';
-  ctx.strokeText('GAME OVER', card.x + card.w * 0.5, card.y + 44);
+  ctx.strokeText('GAME OVER', card.x + card.w * 0.5, card.y + 46);
   ctx.fillStyle = '#F02835';
-  ctx.fillText('GAME OVER', card.x + card.w * 0.5, card.y + 44);
+  ctx.fillText('GAME OVER', card.x + card.w * 0.5, card.y + 46);
 
   ctx.fillStyle = palette.muted;
   ctx.font = `800 13px ${FONT_BASE}`;
-  ctx.fillText('FINAL SCORE', card.x + card.w * 0.5, card.y + 86);
+  ctx.fillText('FINAL SCORE', card.x + card.w * 0.5, card.y + 88);
   ctx.fillStyle = palette.ink;
-  ctx.font = `900 42px ${FONT_BASE}`;
-  ctx.fillText(formatScore(state.score), card.x + card.w * 0.5, card.y + 120);
+  ctx.font = `900 52px ${FONT_BASE}`;
+  ctx.fillText(formatScore(state.score), card.x + card.w * 0.5, card.y + 125);
 
   const tiles = [
     ['HIGH SCORE', formatScore(state.highScore), palette.ink],
@@ -115,36 +115,34 @@ export function renderGameOverDebrief(ctx, state) {
     ['MAX CHAIN', `x${state.maxChain}`, '#FFB703'],
   ];
   tiles.forEach(([label, val, color], i) => {
-    const r = { x: card.x + 28 + i * 208, y: card.y + 154, w: 196, h: 56 };
-    drawBox(ctx, r, isFurnace ? '#141A2E' : '#EFE6D2', '#14161F', 2, 7);
+    const r = { x: card.x + 28 + i * 208, y: card.y + 162, w: 196, h: 62 };
+    drawBox(ctx, r, isFurnace ? '#141A2E' : '#EFE6D2', '#14161F', 2.4, 8);
     ctx.fillStyle = palette.muted;
-    ctx.font = `800 11px ${FONT_BASE}`;
-    ctx.fillText(label, r.x + 98, r.y + 17);
+    ctx.font = `800 12px ${FONT_BASE}`;
+    ctx.fillText(label, r.x + 98, r.y + 18);
     ctx.fillStyle = color;
-    ctx.font = `900 20px ${FONT_BASE}`;
-    ctx.fillText(val, r.x + 98, r.y + 39);
+    ctx.font = `900 24px ${FONT_BASE}`;
+    ctx.fillText(val, r.x + 98, r.y + 43);
   });
 
-  const box = { x: card.x + 28, y: card.y + 224, w: card.w - 56, h: 82 };
-  drawBox(ctx, box, 'rgba(240, 40, 53, 0.14)', '#F02835', 2.5, 8);
-  ctx.textAlign = 'left';
-  ctx.fillStyle = '#F02835';
-  ctx.font = `900 13px ${FONT_BASE}`;
-  ctx.fillText('FATAL HIT REPORT', box.x + 16, box.y + 20);
-  ctx.fillStyle = palette.ink;
-  ctx.font = `900 15px ${FONT_BASE}`;
-  ctx.fillText(`ELIMINATED BY: ${report.killerName} — ${report.attackLabel} (${report.timingNote})`, box.x + 16, box.y + 44);
-  ctx.fillStyle = palette.muted;
-  ctx.font = `700 12px ${FONT_BASE}`;
-  ctx.fillText(`HIT POS (${report.hitX}, ${report.hitY}) · GRAZES ${report.grazeCount} · SNAP CLEAVES ${report.cleaveCount}`, box.x + 16, box.y + 65);
+  const box = { x: card.x + 28, y: card.y + 238, w: card.w - 56, h: 52 };
+  drawBox(ctx, box, '#F02835', '#14161F', 3, 8);
+  ctx.textAlign = 'center';
+  ctx.fillStyle = '#FFFFFF';
+  const bannerText = formatFatalBannerText(report);
+  ctx.font = `900 19px ${FONT_BASE}`;
+  if (ctx.measureText(bannerText).width > box.w - 28) {
+    ctx.font = `900 16px ${FONT_BASE}`;
+  }
+  ctx.fillText(bannerText, box.x + box.w * 0.5, box.y + box.h * 0.5 + 1);
 
-  drawWaveSparkline(ctx, box.x, card.y + 320, box.w, 138, state.waveScoreHistory, palette, isFurnace);
+  drawWaveSparkline(ctx, box.x, card.y + 304, box.w, 162, state.waveScoreHistory, palette, isFurnace);
 
-  drawShadowCard(ctx, retryButton, '#FFB703', '#14161F', 3, 9, 4);
+  drawShadowCard(ctx, retryButton, '#FFB703', '#14161F', 3.4, 10, 5);
   ctx.textAlign = 'center';
   ctx.fillStyle = '#14161F';
-  ctx.font = `900 19px ${FONT_BASE}`;
-  ctx.fillText('[R] / [SPACE] INSTANT RETRY', retryButton.x + retryButton.w * 0.5, retryButton.y + 27);
+  ctx.font = `900 23px ${FONT_BASE}`;
+  ctx.fillText('[R] / [SPACE] INSTANT RETRY', retryButton.x + retryButton.w * 0.5, retryButton.y + 30);
   ctx.restore();
   return retryButton;
 }
@@ -228,12 +226,97 @@ function drawFatalSpotlight(ctx, report) {
     ctx.stroke();
   }
 
-  drawBox(ctx, { x: hitX - 42, y: hitY - 78, w: 84, h: 24 }, '#F02835', '#14161F', 2.5, 5);
-  ctx.fillStyle = '#FFFFFF';
-  ctx.font = `900 12px ${FONT_BASE}`;
+  // Cracked-bell / dizzy starburst sparks around the downed hero.
+  const rays = [
+    [-0.95, 28],
+    [-0.35, 34],
+    [0.28, 30],
+    [1.15, 26],
+    [2.15, 32],
+    [2.85, 28],
+    [-2.25, 34],
+  ];
+  for (const [ang, dist] of rays) {
+    const sx = hitX + Math.cos(ang) * dist;
+    const sy = hitY + Math.sin(ang) * dist;
+    ctx.save();
+    ctx.translate(sx, sy);
+    ctx.rotate(ang);
+    ctx.fillStyle = '#FFB703';
+    ctx.strokeStyle = '#14161F';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(9, 0);
+    ctx.lineTo(-5, -4.5);
+    ctx.lineTo(-2, 0);
+    ctx.lineTo(-5, 4.5);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  // Cracked-bell dizzy emblem above downed hero.
+  ctx.save();
+  ctx.translate(hitX + 24, hitY - 28);
+  ctx.rotate(0.24);
+  ctx.fillStyle = '#FFB703';
+  ctx.strokeStyle = '#14161F';
+  ctx.lineWidth = 2.2;
+  ctx.beginPath();
+  ctx.moveTo(-6, -8);
+  ctx.quadraticCurveTo(0, -12, 6, -8);
+  ctx.lineTo(9, 4);
+  ctx.lineTo(-9, 4);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+  ctx.strokeStyle = '#F02835';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(1, -8);
+  ctx.lineTo(-2, -2);
+  ctx.lineTo(2, 3);
+  ctx.stroke();
+  ctx.restore();
+
+  // Bold cream comic speech bubble pointing to downed hero.
+  const bubbleText = report.timingNote.endsWith('!') ? report.timingNote : `${report.timingNote}!`;
+  ctx.font = `900 17px ${FONT_BASE}`;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.fillText('FATAL HIT', hitX, hitY - 66);
+  const tw = ctx.measureText(bubbleText).width;
+  const bw = Math.max(132, Math.ceil(tw + 28));
+  const bh = 36;
+  const bcx = hitX - 18;
+  const bcy = hitY - 92;
+  const bx = bcx - bw * 0.5;
+  const by = bcy - bh * 0.5;
+
+  const traceHeroBubble = (ox, oy) => {
+    drawRoundedRect(ctx, bx + ox, by + oy, bw, bh, 9);
+    ctx.moveTo(bcx + 2 + ox, by + bh + oy - 2);
+    ctx.lineTo(hitX - 4 + ox, hitY - 36 + oy);
+    ctx.lineTo(bcx + 22 + ox, by + bh + oy - 2);
+  };
+  ctx.fillStyle = '#14161F';
+  traceHeroBubble(3, 3);
+  ctx.fill();
+  ctx.strokeStyle = '#14161F';
+  ctx.lineWidth = 6;
+  ctx.lineJoin = 'round';
+  traceHeroBubble(0, 0);
+  ctx.stroke();
+  ctx.fillStyle = '#FDF8EC';
+  traceHeroBubble(0, 0);
+  ctx.fill();
+  ctx.fillStyle = '#14161F';
+  ctx.fillText(bubbleText, bcx, bcy + 1);
+
+  drawBox(ctx, { x: hitX - 44, y: hitY + 56, w: 88, h: 24 }, '#F02835', '#14161F', 2.5, 5);
+  ctx.fillStyle = '#FFFFFF';
+  ctx.font = `900 12px ${FONT_BASE}`;
+  ctx.fillText('FATAL HIT', hitX, hitY + 68);
   ctx.restore();
 }
 
@@ -261,7 +344,7 @@ function drawWaveSparkline(ctx, x, y, w, h, history, palette, isFurnace) {
 
   const stepX = items.length > 1 ? plotW / (items.length - 1) : 0;
   ctx.strokeStyle = '#1D6BFF';
-  ctx.lineWidth = 3.5;
+  ctx.lineWidth = 5;
   ctx.beginPath();
   items.forEach((pt, idx) => {
     const px = items.length > 1 ? padX + idx * stepX : padX + plotW * 0.5;
@@ -276,9 +359,9 @@ function drawWaveSparkline(ctx, x, y, w, h, history, palette, isFurnace) {
     const py = padY + plotH - (pt.score / maxVal) * plotH;
     ctx.fillStyle = idx === items.length - 1 ? '#FFB703' : '#1D6BFF';
     ctx.strokeStyle = '#14161F';
-    ctx.lineWidth = 2;
+    ctx.lineWidth = 2.4;
     ctx.beginPath();
-    ctx.arc(px, py, 5, 0, Math.PI * 2);
+    ctx.arc(px, py, 6.5, 0, Math.PI * 2);
     ctx.fill();
     ctx.stroke();
 
@@ -294,7 +377,8 @@ function drawRuleBadgeIcon(ctx, cx, cy, kind) {
   ctx.save();
   ctx.translate(cx, cy);
 
-  drawBox(ctx, { x: -12, y: -12, w: 24, h: 24 }, '#FDF8EC', '#14161F', 2, 5);
+  drawBox(ctx, { x: -17, y: -17, w: 34, h: 34 }, '#FDF8EC', '#14161F', 2.4, 6);
+  ctx.scale(1.36, 1.36);
 
   if (kind === 'bell') {
     ctx.fillStyle = '#FFB703';
@@ -361,9 +445,10 @@ function drawRuleBadgeIcon(ctx, cx, cy, kind) {
   ctx.restore();
 }
 
-function drawTitleEmblemBell(ctx, cx, cy, angle) {
+function drawTitleEmblemBell(ctx, cx, cy, angle, scale = 1) {
   ctx.save();
   ctx.translate(cx, cy);
+  ctx.scale(scale, scale);
   ctx.rotate(angle);
   ctx.fillStyle = '#14161F';
   ctx.beginPath();
@@ -421,6 +506,19 @@ function drawRoundedRect(ctx, x, y, w, h, r) {
   ctx.lineTo(x, y + rad);
   ctx.quadraticCurveTo(x, y, x + rad, y);
   ctx.closePath();
+}
+
+function formatFatalBannerText(report) {
+  const killer = String(report.killerName || 'ARENA HAZARD').toUpperCase();
+  const rawAttack = String(report.attackLabel || 'HIT').toUpperCase();
+  let conciseAttack = rawAttack;
+  if (rawAttack.includes('DASH')) conciseAttack = 'DASH';
+  else if (rawAttack.includes('LASER')) conciseAttack = 'LASER';
+  else if (rawAttack.includes('MORTAR')) conciseAttack = 'MORTAR';
+  else if (rawAttack.includes('SHARD')) conciseAttack = 'SHARD';
+  else if (rawAttack.includes('SHIELD')) conciseAttack = 'BASH';
+  else conciseAttack = rawAttack.split(/\s+/).pop() || 'HIT';
+  return `FATAL HIT: ${killer} ${conciseAttack} (${report.timingNote})`;
 }
 
 function formatScore(score) {

@@ -15,7 +15,7 @@ export function renderBiomeArena(ctx, state) {
   const arenaH = bounds.bottom - bounds.top;
 
   // Subtle recessed outer bevel around the playfield.
-  ctx.fillStyle = isFurnace ? '#0E1324' : '#ECE2CE';
+  ctx.fillStyle = isFurnace ? '#070B16' : '#ECE2CE';
   ctx.fillRect(0, 0, width, bounds.top);
   ctx.fillRect(0, bounds.bottom, width, height - bounds.bottom);
   ctx.fillRect(0, bounds.top, bounds.left, arenaH);
@@ -107,6 +107,27 @@ export function renderTelegraphLayers(ctx, state) {
       enemy.y + Math.sin(enemy.railAngle) * (160 + progress * 1100)
     );
     ctx.stroke();
+
+    // Directional vermilion chevron arrowheads along the rail for 768x584 trajectory clarity.
+    for (const dist of [115, 255, 395]) {
+      const cx = enemy.x + Math.cos(enemy.railAngle) * dist;
+      const cy = enemy.y + Math.sin(enemy.railAngle) * dist;
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.rotate(enemy.railAngle);
+      ctx.fillStyle = progress > 0.72 ? '#FFE082' : '#FF2A42';
+      ctx.strokeStyle = '#14161F';
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      ctx.moveTo(11, 0);
+      ctx.lineTo(-7, -8.5);
+      ctx.lineTo(-3, 0);
+      ctx.lineTo(-7, 8.5);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    }
     ctx.restore();
   }
 
@@ -160,22 +181,22 @@ export function renderTelegraphLayers(ctx, state) {
       ctx.save();
       ctx.lineCap = 'round';
       if (isActive) {
-        ctx.strokeStyle = 'rgba(240, 40, 53, 0.34)';
-        ctx.lineWidth = 22;
+        ctx.strokeStyle = 'rgba(255, 42, 66, 0.42)';
+        ctx.lineWidth = 26;
         ctx.beginPath();
         ctx.moveTo(startX, startY);
         ctx.lineTo(endX, endY);
         ctx.stroke();
 
-        ctx.strokeStyle = '#F02835';
-        ctx.lineWidth = 12;
+        ctx.strokeStyle = '#FF2A42';
+        ctx.lineWidth = 14;
         ctx.beginPath();
         ctx.moveTo(startX, startY);
         ctx.lineTo(endX, endY);
         ctx.stroke();
 
-        ctx.strokeStyle = '#FFF3C4';
-        ctx.lineWidth = 4;
+        ctx.strokeStyle = '#FFFFFF';
+        ctx.lineWidth = 6.5;
         ctx.beginPath();
         ctx.moveTo(startX, startY);
         ctx.lineTo(endX, endY);

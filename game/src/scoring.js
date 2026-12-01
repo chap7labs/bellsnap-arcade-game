@@ -52,13 +52,14 @@ export function awardNearMissGraze(state, source, x, y, callbacks = {}) {
   state.score += points;
   state.highScore = Math.max(state.highScore, state.score);
 
-  emitImpactBurst(state, x, y, '#1D6BFF', 6);
+  const grazeColor = state.biome === 'furnace' ? '#5CE1FF' : '#1D6BFF';
+  emitImpactBurst(state, x, y, grazeColor, 6);
   if (!wasOverdrive && state.chain >= COMBAT_TUNING.chainMax) {
     state.comboBannerTimer = 1.6;
     emitShockwaveRing(state, state.player.x, state.player.y, 96, '#FFB703');
     emitComicCallout(state, state.player.x, state.player.y - 34, 'OVERDRIVE x8!', '#FFB703');
   } else {
-    emitComicCallout(state, x, y - 20, `GRAZE +${formatPoints(points)}!`, '#1D6BFF');
+    emitComicCallout(state, x, y - 20, `GRAZE +${formatPoints(points)}!`, grazeColor);
   }
 
   if (callbacks.onGraze) {

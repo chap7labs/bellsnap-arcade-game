@@ -112,56 +112,64 @@ export function renderBossHealthStrip(ctx, state) {
   const boss = state.boss;
   if (!boss) return;
 
-  const w = 576;
-  const h = 24;
+  const w = 660;
+  const h = 34;
   const x = (ARENA_CONFIG.width - w) * 0.5;
   const y = 58;
   const hpRatio = clamp(boss.hp / Math.max(1, boss.maxHp), 0, 1);
 
   ctx.save();
-  ctx.fillStyle = '#0D1222';
-  ctx.strokeStyle = '#FFB703';
-  ctx.lineWidth = 2.4;
-  drawRoundedRect(ctx, x, y, w, h, 5);
+  // Outer dark ink trim + 3px cream border around #0B1020 strip.
+  ctx.strokeStyle = '#14161F';
+  ctx.lineWidth = 7;
+  drawRoundedRect(ctx, x, y, w, h, 7);
+  ctx.stroke();
+
+  ctx.fillStyle = '#0B1020';
+  ctx.strokeStyle = '#FDF8EC';
+  ctx.lineWidth = 3;
+  drawRoundedRect(ctx, x, y, w, h, 7);
   ctx.fill();
   ctx.stroke();
 
-  const barX = x + 228;
-  const barY = y + 4;
-  const barW = w - 238;
-  const barH = h - 8;
-  const cellCount = 10;
-  const cellGap = 3;
-  const cellW = (barW - cellGap * (cellCount - 1)) / cellCount;
-  const filledUnits = hpRatio * cellCount;
-
-  for (let s = 0; s < cellCount; s += 1) {
-    const cx = barX + s * (cellW + cellGap);
-    const fillFrac = clamp(filledUnits - s, 0, 1);
-
-    ctx.fillStyle = '#1E2742';
-    ctx.fillRect(cx, barY, cellW, barH);
-
-    if (fillFrac > 0) {
-      const fw = cellW * fillFrac;
-      ctx.fillStyle = boss.phase === 2 ? '#F02835' : '#FFB703';
-      ctx.fillRect(cx, barY, fw, barH);
-
-      // Bright gold upper bevel for punchy crimson-gold contrast at thumbnail scale.
-      ctx.fillStyle = boss.phase === 2 ? '#FFB703' : '#FFE082';
-      ctx.fillRect(cx, barY, fw, 4.5);
-    }
-
-    ctx.strokeStyle = '#0A0E1B';
-    ctx.lineWidth = 1.4;
-    ctx.strokeRect(cx, barY, cellW, barH);
-  }
-
   ctx.fillStyle = '#FDF8EC';
-  ctx.font = '900 13px system-ui, sans-serif';
+  ctx.font = '900 16px system-ui, sans-serif';
   ctx.textAlign = 'left';
   ctx.textBaseline = 'middle';
-  ctx.fillText(`CLOCKWORK KILN · PHASE ${boss.phase}`, x + 12, y + h * 0.5 + 0.5);
+  ctx.fillText(`CLOCKWORK KILN · PHASE ${boss.phase}`, x + 14, y + h * 0.5 + 0.5);
+
+  const barX = x + 286;
+  const barY = y + 6;
+  const barW = w - 300;
+  const barH = h - 12;
+
+  ctx.fillStyle = '#18213D';
+  ctx.fillRect(barX, barY, barW, barH);
+
+  const fillW = barW * hpRatio;
+  if (fillW > 0) {
+    ctx.fillStyle = '#FF2A42';
+    ctx.fillRect(barX, barY, fillW, barH);
+
+    ctx.fillStyle = '#FFB703';
+    ctx.fillRect(barX, barY, fillW, 5);
+  }
+
+  // Crisp dark vertical segment ticks across the bar.
+  const segments = 10;
+  ctx.strokeStyle = '#0B1020';
+  ctx.lineWidth = 2.2;
+  for (let s = 1; s < segments; s += 1) {
+    const tx = barX + (barW * s) / segments;
+    ctx.beginPath();
+    ctx.moveTo(tx, barY);
+    ctx.lineTo(tx, barY + barH);
+    ctx.stroke();
+  }
+
+  ctx.strokeStyle = '#14161F';
+  ctx.lineWidth = 2;
+  ctx.strokeRect(barX, barY, barW, barH);
   ctx.restore();
 }
 
@@ -244,11 +252,17 @@ export function renderComicCallouts(ctx, state) {
 
     ctx.save();
     ctx.translate(x, y);
-    ctx.rotate(-0.055);
     ctx.scale(scale, scale);
     ctx.globalAlpha = Math.min(1, alpha * 1.4);
 
-    ctx.font = '900 18px system-ui, sans-serif';
+    if (callout.bubble) {
+      drawSpeechBubble(ctx, callout.text, callout.tailDir || 'down');
+      ctx.restore();
+      continue;
+    }
+
+    ctx.rotate(-0.055);
+    ctx.font = '900 20px system-ui, sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
 
@@ -256,7 +270,7 @@ export function renderComicCallouts(ctx, state) {
     ctx.fillStyle = '#14161F';
     ctx.fillText(callout.text, 2.5, 2.5);
 
-    ctx.lineWidth = 4.5;
+    ctx.lineWidth = 5;
     ctx.strokeStyle = '#14161F';
     ctx.strokeText(callout.text, 0, 0);
 
@@ -264,6 +278,54 @@ export function renderComicCallouts(ctx, state) {
     ctx.fillText(callout.text, 0, 0);
     ctx.restore();
   }
+}
+
+function drawSpeechBubble(ctx, text, tailDir) {
+  ctx.font = '900 18px system-ui, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  const metrics = ctx.measureText(text);
+  const bw = Math.max(116, Math.ceil(metrics.width + 32));
+  const bh = 38;
+  const bx = -bw * 0.5;
+  const by = -bh * 0.5;
+
+  const traceBubbleAndTail = (ox, oy) => {
+    drawRoundedRect(ctx, bx + ox, by + oy, bw, bh, 10);
+    ctx.moveTo(ox - 10, by + bh + oy - 2);
+    if (tailDir === 'down-left') {
+      ctx.moveTo(bx + 26 + ox, by + bh + oy - 2);
+      ctx.lineTo(bx + 8 + ox, by + bh + 18 + oy);
+      ctx.lineTo(bx + 44 + ox, by + bh + oy - 2);
+    } else if (tailDir === 'down-right') {
+      ctx.moveTo(bx + bw - 44 + ox, by + bh + oy - 2);
+      ctx.lineTo(bx + bw - 8 + ox, by + bh + 18 + oy);
+      ctx.lineTo(bx + bw - 26 + ox, by + bh + oy - 2);
+    } else {
+      ctx.moveTo(ox - 10, by + bh + oy - 2);
+      ctx.lineTo(ox, by + bh + 16 + oy);
+      ctx.lineTo(ox + 10, by + bh + oy - 2);
+    }
+  };
+
+  // Hard +3,+3 ink shadow.
+  ctx.fillStyle = '#14161F';
+  traceBubbleAndTail(3, 3);
+  ctx.fill();
+
+  // 3px outer stroke + cream fill.
+  ctx.strokeStyle = '#14161F';
+  ctx.lineWidth = 6;
+  ctx.lineJoin = 'round';
+  traceBubbleAndTail(0, 0);
+  ctx.stroke();
+
+  ctx.fillStyle = '#FDF8EC';
+  traceBubbleAndTail(0, 0);
+  ctx.fill();
+
+  ctx.fillStyle = '#14161F';
+  ctx.fillText(text, 0, 1);
 }
 
 function drawAbilityCell(ctx, cfg) {

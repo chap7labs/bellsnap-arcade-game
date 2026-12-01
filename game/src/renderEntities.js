@@ -1,63 +1,75 @@
 // Print-Arcade Risograph entities: Tether & Bell, Striker, 4 enemies, Boss Kiln, and VFX.
 import { COMBAT_TUNING } from './config.js';
 
+const SPRITE_SCALE = 1.25;
+
 export function renderTetherAndBell(ctx, state) {
   const { player, bell, vfx } = state;
 
-  // 1. Active & fading golden Snap-Reel cleave corridors.
+  // 1. Active & fading tapered golden Snap-Reel cleave wakes.
   for (const corridor of vfx.cleaveCorridors) {
     const alpha = clamp(corridor.life / Math.max(0.01, corridor.maxLife), 0, 1);
     drawCleaveCorridor(ctx, corridor.x1, corridor.y1, corridor.x2, corridor.y2, corridor.width, alpha, corridor.overdrive);
   }
 
-  // 2. Articulated brass chain links or live snap ribbon.
+  // 2. Live snap wake when snapping, with articulated brass chain ALWAYS rendered on top.
   if (bell.state === 'snapping') {
     drawCleaveCorridor(ctx, bell.snapOriginX, bell.snapOriginY, player.x, player.y, bell.cleaveWidth, 0.85, state.chain >= 8);
-  } else {
-    drawArticulatedChain(ctx, player.x, player.y, bell.x, bell.y, state.chain >= 8);
   }
+  drawArticulatedChain(ctx, player.x, player.y, bell.x, bell.y, state.chain >= 8);
 
-  // 3. Ribbed Brass Bell with Overdrive aura halo.
+  // 3. Ribbed Brass Bell with bright gold radial halo + Overdrive aura.
   const isOverdrive = state.chain >= 8 || bell.cleaveActiveTimer > 0;
   const bellAngle = Math.atan2(bell.y - player.y, bell.x - player.x) + Math.PI * 0.5;
-  const r = bell.radius || COMBAT_TUNING.bellRadius;
+  const r = (bell.radius || COMBAT_TUNING.bellRadius) * SPRITE_SCALE;
 
   ctx.save();
   ctx.translate(bell.x, bell.y);
 
+  ctx.fillStyle = 'rgba(255, 224, 130, 0.42)';
+  ctx.beginPath();
+  ctx.arc(0, 0, r + 13, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.strokeStyle = '#FFE082';
+  ctx.lineWidth = 2.6;
+  ctx.beginPath();
+  ctx.arc(0, 0, r + 5.5, 0, Math.PI * 2);
+  ctx.stroke();
+
   if (isOverdrive) {
     ctx.strokeStyle = '#FFB703';
-    ctx.lineWidth = 3.2;
+    ctx.lineWidth = 3.4;
     ctx.setLineDash([7, 5]);
     ctx.beginPath();
-    ctx.arc(0, 0, r + 9, 0, Math.PI * 2);
+    ctx.arc(0, 0, r + 11.5, 0, Math.PI * 2);
     ctx.stroke();
     ctx.setLineDash([]);
   }
 
   ctx.rotate(bellAngle);
-  drawInkStampedShape(ctx, drawBellShape, r, isOverdrive ? '#FFE082' : '#FFB703', 3);
+  drawInkStampedShape(ctx, drawBellShape, r, isOverdrive ? '#FFE082' : '#FFB703', 3.6);
 
   // Ribbed bell bands and clapper.
   ctx.strokeStyle = '#B45309';
-  ctx.lineWidth = 2.2;
+  ctx.lineWidth = 2.5;
   ctx.beginPath();
-  ctx.moveTo(-r * 0.65, 2);
-  ctx.lineTo(r * 0.65, 2);
-  ctx.moveTo(-r * 0.82, 7);
-  ctx.lineTo(r * 0.82, 7);
+  ctx.moveTo(-r * 0.65, 2.5);
+  ctx.lineTo(r * 0.65, 2.5);
+  ctx.moveTo(-r * 0.82, 8.5);
+  ctx.lineTo(r * 0.82, 8.5);
   ctx.stroke();
 
   ctx.fillStyle = '#FFE082';
   ctx.beginPath();
-  ctx.arc(-r * 0.25, -r * 0.3, 4, 0, Math.PI * 2);
+  ctx.arc(-r * 0.25, -r * 0.3, 4.8, 0, Math.PI * 2);
   ctx.fill();
 
   ctx.fillStyle = '#F02835';
   ctx.strokeStyle = '#14161F';
-  ctx.lineWidth = 2;
+  ctx.lineWidth = 2.4;
   ctx.beginPath();
-  ctx.arc(0, r * 0.72, 4.5, 0, Math.PI * 2);
+  ctx.arc(0, r * 0.72, 5.4, 0, Math.PI * 2);
   ctx.fill();
   ctx.stroke();
 
@@ -66,6 +78,8 @@ export function renderTetherAndBell(ctx, state) {
 
 export function renderStrikerSprite(ctx, state) {
   const { player } = state;
+  const r = player.radius * SPRITE_SCALE;
+  const isFurnace = state.biome === 'furnace';
 
   // Cobalt Graze-Dash ghost silhouettes.
   for (const ghost of player.ghostTrail) {
@@ -74,11 +88,11 @@ export function renderStrikerSprite(ctx, state) {
     ctx.translate(ghost.x, ghost.y);
     ctx.rotate(ghost.angle);
     ctx.globalAlpha = alpha;
-    ctx.fillStyle = '#1D6BFF';
-    drawStrikerBodyPath(ctx, 0, 0, player.radius);
+    ctx.fillStyle = isFurnace ? '#5CE1FF' : '#1D6BFF';
+    drawStrikerBodyPath(ctx, 0, 0, r);
     ctx.fill();
-    ctx.strokeStyle = '#60A5FA';
-    ctx.lineWidth = 2;
+    ctx.strokeStyle = isFurnace ? '#FFFFFF' : '#60A5FA';
+    ctx.lineWidth = 2.4;
     ctx.stroke();
     ctx.restore();
   }
@@ -86,11 +100,30 @@ export function renderStrikerSprite(ctx, state) {
   ctx.save();
   ctx.translate(player.x, player.y);
 
-  if (player.isDashing) {
-    ctx.strokeStyle = '#60A5FA';
-    ctx.lineWidth = 3;
+  if (isFurnace) {
+    ctx.fillStyle = 'rgba(92, 225, 255, 0.36)';
     ctx.beginPath();
-    ctx.arc(0, 0, player.radius + 9, 0, Math.PI * 2);
+    ctx.arc(0, 0, r + 12, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.strokeStyle = '#5CE1FF';
+    ctx.lineWidth = 3.2;
+    ctx.beginPath();
+    ctx.arc(0, 0, r + 7, 0, Math.PI * 2);
+    ctx.stroke();
+
+    ctx.strokeStyle = '#FFFFFF';
+    ctx.lineWidth = 1.8;
+    ctx.beginPath();
+    ctx.arc(0, 0, r + 4, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+
+  if (player.isDashing) {
+    ctx.strokeStyle = isFurnace ? '#FFFFFF' : '#60A5FA';
+    ctx.lineWidth = 3.2;
+    ctx.beginPath();
+    ctx.arc(0, 0, r + 11, 0, Math.PI * 2);
     ctx.stroke();
   }
 
@@ -100,26 +133,35 @@ export function renderStrikerSprite(ctx, state) {
   }
 
   ctx.rotate(player.aimAngle);
-  drawInkStampedShape(ctx, (c, ox, oy, rad) => drawScarfPath(c, ox - 5, oy, rad), player.radius, '#60A5FA', 2.5);
-  drawInkStampedShape(ctx, drawStrikerBodyPath, player.radius, '#1D6BFF', 3);
+  drawInkStampedShape(ctx, (c, ox, oy, rad) => drawScarfPath(c, ox - 6, oy, rad), r, isFurnace ? '#5CE1FF' : '#60A5FA', 3.4);
+  drawInkStampedShape(ctx, drawStrikerBodyPath, r, '#1D6BFF', 3.8);
 
-  // Crisp white visor + directional aim pips.
-  ctx.fillStyle = '#FFFFFF';
-  ctx.strokeStyle = '#14161F';
+  // Crisp white inner rim detail + visor + directional aim pips.
+  ctx.strokeStyle = '#FFFFFF';
   ctx.lineWidth = 2;
   ctx.beginPath();
-  ctx.moveTo(player.radius * 0.72, 0);
-  ctx.lineTo(1, -6.5);
-  ctx.lineTo(3, 0);
-  ctx.lineTo(1, 6.5);
+  ctx.moveTo(r * 0.82, 0);
+  ctx.lineTo(-r * 0.35, -r * 0.68);
+  ctx.moveTo(r * 0.82, 0);
+  ctx.lineTo(-r * 0.35, r * 0.68);
+  ctx.stroke();
+
+  ctx.fillStyle = '#FFFFFF';
+  ctx.strokeStyle = '#14161F';
+  ctx.lineWidth = 2.4;
+  ctx.beginPath();
+  ctx.moveTo(r * 0.72, 0);
+  ctx.lineTo(1, -7.8);
+  ctx.lineTo(3.5, 0);
+  ctx.lineTo(1, 7.8);
   ctx.closePath();
   ctx.fill();
   ctx.stroke();
 
-  ctx.fillStyle = '#60A5FA';
+  ctx.fillStyle = isFurnace ? '#5CE1FF' : '#60A5FA';
   ctx.beginPath();
-  ctx.arc(player.radius + 7, 0, 2.5, 0, Math.PI * 2);
-  ctx.arc(player.radius + 13, 0, 1.7, 0, Math.PI * 2);
+  ctx.arc(r + 8, 0, 3, 0, Math.PI * 2);
+  ctx.arc(r + 15, 0, 2, 0, Math.PI * 2);
   ctx.fill();
 
   ctx.restore();
@@ -158,7 +200,7 @@ export function renderEnemySprites(ctx, state) {
     ctx.translate(enemy.x, enemy.y);
     drawSingleEnemy(ctx, enemy);
     if (enemy.hp < enemy.maxHp) {
-      drawMiniHpPips(ctx, 0, enemy.radius + 9, enemy.hp, enemy.maxHp);
+      drawMiniHpPips(ctx, 0, enemy.radius * SPRITE_SCALE + 10, enemy.hp, enemy.maxHp);
     }
     ctx.restore();
   }
@@ -251,25 +293,25 @@ export function renderVfxParticles(ctx, state) {
 }
 
 function drawSingleEnemy(ctx, enemy) {
-  const r = enemy.radius;
+  const r = enemy.radius * SPRITE_SCALE;
   const flash = enemy.hitFlashTimer > 0;
 
   if (enemy.type === 'skitter' || enemy.type === 'lancer') {
     const drawShape = enemy.type === 'skitter' ? drawSkitterPath : drawLancerPath;
     ctx.rotate(enemy.type === 'lancer' && enemy.telegraphTimer > 0 ? enemy.railAngle : enemy.facingAngle);
-    drawInkStampedShape(ctx, drawShape, r, flash ? '#FFE082' : '#F02835', 2.8);
+    drawInkStampedShape(ctx, drawShape, r, flash ? '#FFE082' : '#F02835', 3.5);
     ctx.fillStyle = enemy.type === 'lancer' && enemy.telegraphTimer <= 0 ? '#FF6B5B' : '#FFE082';
     ctx.beginPath();
-    ctx.arc(enemy.type === 'skitter' ? 3 : -2, 0, enemy.type === 'skitter' ? 4 : 5.2, 0, Math.PI * 2);
+    ctx.arc(enemy.type === 'skitter' ? 3.8 : -2.5, 0, enemy.type === 'skitter' ? 4.8 : 6.2, 0, Math.PI * 2);
     ctx.fill();
     return;
   }
 
   if (enemy.type === 'mortar') {
-    drawInkStampedShape(ctx, (c, ox, oy, rad) => drawPolygonPath(c, ox, oy, rad, 6, 0), r, flash ? '#FFE082' : '#A81420', 3);
+    drawInkStampedShape(ctx, (c, ox, oy, rad) => drawPolygonPath(c, ox, oy, rad, 6, 0), r, flash ? '#FFE082' : '#A81420', 3.6);
     ctx.fillStyle = '#FFB703';
     ctx.strokeStyle = '#14161F';
-    ctx.lineWidth = 2.2;
+    ctx.lineWidth = 2.6;
     ctx.beginPath();
     ctx.arc(0, 0, r * 0.56, 0, Math.PI * 2);
     ctx.fill();
@@ -285,26 +327,26 @@ function drawSingleEnemy(ctx, enemy) {
   ctx.rotate(enemy.facingAngle);
   ctx.fillStyle = '#14161F';
   ctx.beginPath();
-  ctx.arc(3, 3, r - 2, 0, Math.PI * 2);
+  ctx.arc(3.5, 3.5, r - 2, 0, Math.PI * 2);
   ctx.fill();
   ctx.fillStyle = flash ? '#FFE082' : '#F02835';
   ctx.strokeStyle = '#14161F';
-  ctx.lineWidth = 2.8;
+  ctx.lineWidth = 3.6;
   ctx.beginPath();
   ctx.arc(0, 0, r - 2, 0, Math.PI * 2);
   ctx.fill();
   ctx.stroke();
   ctx.fillStyle = '#FF6B5B';
   ctx.beginPath();
-  ctx.arc(-5, 0, 5.5, 0, Math.PI * 2);
+  ctx.arc(-6, 0, 6.8, 0, Math.PI * 2);
   ctx.fill();
 
-  for (const [col, lw] of [['#14161F', 10], [enemy.shieldFlashTimer > 0 ? '#FFFFFF' : '#1D6BFF', 5.5]]) {
+  for (const [col, lw] of [['#14161F', 11.5], [enemy.shieldFlashTimer > 0 ? '#FFFFFF' : '#1D6BFF', 6.5]]) {
     ctx.strokeStyle = col;
     ctx.lineWidth = lw;
     ctx.lineCap = 'round';
     ctx.beginPath();
-    ctx.arc(0, 0, r + 2, -Math.PI * 0.48, Math.PI * 0.48);
+    ctx.arc(0, 0, r + 2.5, -Math.PI * 0.48, Math.PI * 0.48);
     ctx.stroke();
   }
 }
@@ -322,20 +364,61 @@ function drawInkStampedShape(ctx, pathFn, r, fillColor, lineWidth) {
 }
 
 function drawCleaveCorridor(ctx, x1, y1, x2, y2, width, alpha, overdrive) {
+  const dx = x2 - x1;
+  const dy = y2 - y1;
+  const len = Math.hypot(dx, dy);
+  if (len < 2) return;
+
+  const nx = -dy / len;
+  const ny = dx / len;
+  const w1 = width * 0.68;
+  const w2 = Math.max(6, width * 0.14);
+
   ctx.save();
   ctx.globalAlpha = alpha;
   ctx.lineCap = 'round';
-  const layers = [
-    ['#14161F', width + 6],
-    [overdrive ? '#FFE082' : '#FFB703', width],
-    ['#FFFFFF', Math.max(6, width * 0.28)],
+
+  // Tapered semi-translucent golden wake (wider at snapOrigin, tapering toward player).
+  ctx.fillStyle = overdrive ? 'rgba(255, 224, 130, 0.36)' : 'rgba(255, 183, 3, 0.28)';
+  ctx.beginPath();
+  ctx.moveTo(x1 + nx * w1, y1 + ny * w1);
+  ctx.lineTo(x2 + nx * w2, y2 + ny * w2);
+  ctx.lineTo(x2 - nx * w2, y2 - ny * w2);
+  ctx.lineTo(x1 - nx * w1, y1 - ny * w1);
+  ctx.closePath();
+  ctx.fill();
+
+  ctx.fillStyle = overdrive ? 'rgba(255, 255, 255, 0.28)' : 'rgba(255, 224, 130, 0.36)';
+  ctx.beginPath();
+  ctx.moveTo(x1 + nx * (w1 * 0.55), y1 + ny * (w1 * 0.55));
+  ctx.lineTo(x2 + nx * (w2 * 0.55), y2 + ny * (w2 * 0.55));
+  ctx.lineTo(x2 - nx * (w2 * 0.55), y2 - ny * (w2 * 0.55));
+  ctx.lineTo(x1 - nx * (w1 * 0.55), y1 - ny * (w1 * 0.55));
+  ctx.closePath();
+  ctx.fill();
+
+  // Crisp #FFB703 outer slash edges.
+  ctx.strokeStyle = '#FFB703';
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.moveTo(x1 + nx * w1, y1 + ny * w1);
+  ctx.lineTo(x2 + nx * w2, y2 + ny * w2);
+  ctx.moveTo(x1 - nx * w1, y1 - ny * w1);
+  ctx.lineTo(x2 - nx * w2, y2 - ny * w2);
+  ctx.stroke();
+
+  // 3 dynamic white/gold kinetic slash lines along the wake.
+  const streaks = [
+    [-0.38, '#FFE082', 2.2],
+    [0, '#FFFFFF', 2.8],
+    [0.38, '#FFE082', 2.2],
   ];
-  for (const [color, lw] of layers) {
-    ctx.strokeStyle = color;
+  for (const [frac, col, lw] of streaks) {
+    ctx.strokeStyle = col;
     ctx.lineWidth = lw;
     ctx.beginPath();
-    ctx.moveTo(x1, y1);
-    ctx.lineTo(x2, y2);
+    ctx.moveTo(x1 + nx * w1 * frac, y1 + ny * w1 * frac);
+    ctx.lineTo(x2 + nx * w2 * frac, y2 + ny * w2 * frac);
     ctx.stroke();
   }
   ctx.restore();
