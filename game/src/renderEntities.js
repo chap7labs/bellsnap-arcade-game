@@ -1,0 +1,429 @@
+// Print-Arcade Risograph entities: Tether & Bell, Striker, 4 enemies, Boss Kiln, and VFX.
+import { COMBAT_TUNING } from './config.js';
+
+export function renderTetherAndBell(ctx, state) {
+  const { player, bell, vfx } = state;
+
+  // 1. Active & fading golden Snap-Reel cleave corridors.
+  for (const corridor of vfx.cleaveCorridors) {
+    const alpha = clamp(corridor.life / Math.max(0.01, corridor.maxLife), 0, 1);
+    drawCleaveCorridor(ctx, corridor.x1, corridor.y1, corridor.x2, corridor.y2, corridor.width, alpha, corridor.overdrive);
+  }
+
+  // 2. Articulated brass chain links or live snap ribbon.
+  if (bell.state === 'snapping') {
+    drawCleaveCorridor(ctx, bell.snapOriginX, bell.snapOriginY, player.x, player.y, bell.cleaveWidth, 0.85, state.chain >= 8);
+  } else {
+    drawArticulatedChain(ctx, player.x, player.y, bell.x, bell.y, state.chain >= 8);
+  }
+
+  // 3. Ribbed Brass Bell with Overdrive aura halo.
+  const isOverdrive = state.chain >= 8 || bell.cleaveActiveTimer > 0;
+  const bellAngle = Math.atan2(bell.y - player.y, bell.x - player.x) + Math.PI * 0.5;
+  const r = bell.radius || COMBAT_TUNING.bellRadius;
+
+  ctx.save();
+  ctx.translate(bell.x, bell.y);
+
+  if (isOverdrive) {
+    ctx.strokeStyle = '#FFB703';
+    ctx.lineWidth = 3.2;
+    ctx.setLineDash([7, 5]);
+    ctx.beginPath();
+    ctx.arc(0, 0, r + 9, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.setLineDash([]);
+  }
+
+  ctx.rotate(bellAngle);
+  drawInkStampedShape(ctx, drawBellShape, r, isOverdrive ? '#FFE082' : '#FFB703', 3);
+
+  // Ribbed bell bands and clapper.
+  ctx.strokeStyle = '#B45309';
+  ctx.lineWidth = 2.2;
+  ctx.beginPath();
+  ctx.moveTo(-r * 0.65, 2);
+  ctx.lineTo(r * 0.65, 2);
+  ctx.moveTo(-r * 0.82, 7);
+  ctx.lineTo(r * 0.82, 7);
+  ctx.stroke();
+
+  ctx.fillStyle = '#FFE082';
+  ctx.beginPath();
+  ctx.arc(-r * 0.25, -r * 0.3, 4, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.fillStyle = '#F02835';
+  ctx.strokeStyle = '#14161F';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.arc(0, r * 0.72, 4.5, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+
+  ctx.restore();
+}
+
+export function renderStrikerSprite(ctx, state) {
+  const { player } = state;
+
+  // Cobalt Graze-Dash ghost silhouettes.
+  for (const ghost of player.ghostTrail) {
+    const alpha = clamp(ghost.life / Math.max(0.01, ghost.maxLife), 0, 1) * 0.45;
+    ctx.save();
+    ctx.translate(ghost.x, ghost.y);
+    ctx.rotate(ghost.angle);
+    ctx.globalAlpha = alpha;
+    ctx.fillStyle = '#1D6BFF';
+    drawStrikerBodyPath(ctx, 0, 0, player.radius);
+    ctx.fill();
+    ctx.strokeStyle = '#60A5FA';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  ctx.save();
+  ctx.translate(player.x, player.y);
+
+  if (player.isDashing) {
+    ctx.strokeStyle = '#60A5FA';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.arc(0, 0, player.radius + 9, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+
+  const blink = player.invulnTimer > 0 && !player.isDashing && Math.floor(state.elapsedTime * 18) % 2 === 1;
+  if (blink) {
+    ctx.globalAlpha = 0.52;
+  }
+
+  ctx.rotate(player.aimAngle);
+  drawInkStampedShape(ctx, (c, ox, oy, rad) => drawScarfPath(c, ox - 5, oy, rad), player.radius, '#60A5FA', 2.5);
+  drawInkStampedShape(ctx, drawStrikerBodyPath, player.radius, '#1D6BFF', 3);
+
+  // Crisp white visor + directional aim pips.
+  ctx.fillStyle = '#FFFFFF';
+  ctx.strokeStyle = '#14161F';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(player.radius * 0.72, 0);
+  ctx.lineTo(1, -6.5);
+  ctx.lineTo(3, 0);
+  ctx.lineTo(1, 6.5);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+
+  ctx.fillStyle = '#60A5FA';
+  ctx.beginPath();
+  ctx.arc(player.radius + 7, 0, 2.5, 0, Math.PI * 2);
+  ctx.arc(player.radius + 13, 0, 1.7, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.restore();
+}
+
+export function renderEnemySprites(ctx, state) {
+  // Render active projectiles with crisp comic ink outlines.
+  for (const proj of state.projectiles) {
+    ctx.save();
+    ctx.translate(proj.x, proj.y);
+    const angle = Math.atan2(proj.vy, proj.vx);
+    ctx.rotate(angle);
+
+    ctx.fillStyle = '#14161F';
+    ctx.beginPath();
+    ctx.ellipse(2, 2, proj.radius + 3, proj.radius * 0.85, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = '#F02835';
+    ctx.strokeStyle = '#14161F';
+    ctx.lineWidth = 2.4;
+    ctx.beginPath();
+    ctx.ellipse(0, 0, proj.radius + 3, proj.radius * 0.85, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = '#FFE082';
+    ctx.beginPath();
+    ctx.arc(1.5, 0, proj.radius * 0.42, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  for (const enemy of state.enemies) {
+    ctx.save();
+    ctx.translate(enemy.x, enemy.y);
+    drawSingleEnemy(ctx, enemy);
+    if (enemy.hp < enemy.maxHp) {
+      drawMiniHpPips(ctx, 0, enemy.radius + 9, enemy.hp, enemy.maxHp);
+    }
+    ctx.restore();
+  }
+}
+
+export function renderClockworkKiln(ctx, state) {
+  const boss = state.boss;
+  if (!boss) return;
+
+  const flash = boss.hitFlashTimer > 0;
+  const r = boss.coreRadius;
+  const plateR = boss.plateRadius;
+
+  ctx.save();
+  ctx.translate(boss.x, boss.y);
+  drawInkStampedShape(ctx, (c, ox, oy, rad) => drawPolygonPath(c, ox, oy, rad, 8, Math.PI / 8), r + 8, flash ? '#FFE082' : '#A81420', 3.5);
+
+  // 4 rotating notched brass armor plates.
+  for (let i = 0; i < 4; i += 1) {
+    const a = boss.plateAngle + (i * Math.PI) / 2;
+    ctx.save();
+    ctx.rotate(a);
+    ctx.fillStyle = '#14161F';
+    ctx.fillRect(plateR - 13 + 3, -15 + 3, 18, 30);
+
+    ctx.fillStyle = flash ? '#FFFFFF' : '#FFB703';
+    ctx.strokeStyle = '#14161F';
+    ctx.lineWidth = 3;
+    ctx.fillRect(plateR - 13, -15, 18, 30);
+    ctx.strokeRect(plateR - 13, -15, 18, 30);
+
+    ctx.fillStyle = '#FFE082';
+    ctx.fillRect(plateR - 10, -11, 5, 22);
+    ctx.restore();
+  }
+
+  // Glowing crimson core.
+  const pulse = 1 + Math.sin(state.elapsedTime * 8) * 0.08;
+  ctx.fillStyle = boss.phase === 2 ? '#FF6B5B' : '#F02835';
+  ctx.strokeStyle = '#14161F';
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.arc(0, 0, (r - 10) * pulse, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+
+  ctx.fillStyle = '#FFE082';
+  ctx.beginPath();
+  ctx.arc(0, 0, 9, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.restore();
+}
+
+export function renderVfxParticles(ctx, state) {
+  const { rings, sparks } = state.vfx;
+
+  for (const ring of rings) {
+    const alpha = clamp(ring.life / Math.max(0.01, ring.maxLife), 0, 1);
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    ctx.strokeStyle = '#14161F';
+    ctx.lineWidth = (ring.lineWidth || 4) + 2;
+    ctx.beginPath();
+    ctx.arc(ring.x, ring.y, ring.radius, 0, Math.PI * 2);
+    ctx.stroke();
+
+    ctx.strokeStyle = ring.color || '#FFB703';
+    ctx.lineWidth = ring.lineWidth || 4;
+    ctx.beginPath();
+    ctx.arc(ring.x, ring.y, ring.radius, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  for (const spark of sparks) {
+    const alpha = clamp(spark.life / Math.max(0.01, spark.maxLife), 0, 1);
+    const sz = spark.size * (0.45 + alpha * 0.55);
+    ctx.save();
+    ctx.translate(spark.x, spark.y);
+    ctx.rotate(Math.atan2(spark.vy, spark.vx));
+    ctx.globalAlpha = alpha;
+    ctx.fillStyle = spark.color || '#FFB703';
+    ctx.strokeStyle = spark.strokeColor || '#14161F';
+    ctx.lineWidth = 1.8;
+    ctx.fillRect(-sz, -sz * 0.55, sz * 2, sz * 1.1);
+    ctx.strokeRect(-sz, -sz * 0.55, sz * 2, sz * 1.1);
+    ctx.restore();
+  }
+}
+
+function drawSingleEnemy(ctx, enemy) {
+  const r = enemy.radius;
+  const flash = enemy.hitFlashTimer > 0;
+
+  if (enemy.type === 'skitter' || enemy.type === 'lancer') {
+    const drawShape = enemy.type === 'skitter' ? drawSkitterPath : drawLancerPath;
+    ctx.rotate(enemy.type === 'lancer' && enemy.telegraphTimer > 0 ? enemy.railAngle : enemy.facingAngle);
+    drawInkStampedShape(ctx, drawShape, r, flash ? '#FFE082' : '#F02835', 2.8);
+    ctx.fillStyle = enemy.type === 'lancer' && enemy.telegraphTimer <= 0 ? '#FF6B5B' : '#FFE082';
+    ctx.beginPath();
+    ctx.arc(enemy.type === 'skitter' ? 3 : -2, 0, enemy.type === 'skitter' ? 4 : 5.2, 0, Math.PI * 2);
+    ctx.fill();
+    return;
+  }
+
+  if (enemy.type === 'mortar') {
+    drawInkStampedShape(ctx, (c, ox, oy, rad) => drawPolygonPath(c, ox, oy, rad, 6, 0), r, flash ? '#FFE082' : '#A81420', 3);
+    ctx.fillStyle = '#FFB703';
+    ctx.strokeStyle = '#14161F';
+    ctx.lineWidth = 2.2;
+    ctx.beginPath();
+    ctx.arc(0, 0, r * 0.56, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#F02835';
+    ctx.beginPath();
+    ctx.arc(0, 0, r * 0.28, 0, Math.PI * 2);
+    ctx.fill();
+    return;
+  }
+
+  // Mirror Ward: bright crimson rear core + cobalt-iron front shield arc.
+  ctx.rotate(enemy.facingAngle);
+  ctx.fillStyle = '#14161F';
+  ctx.beginPath();
+  ctx.arc(3, 3, r - 2, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = flash ? '#FFE082' : '#F02835';
+  ctx.strokeStyle = '#14161F';
+  ctx.lineWidth = 2.8;
+  ctx.beginPath();
+  ctx.arc(0, 0, r - 2, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+  ctx.fillStyle = '#FF6B5B';
+  ctx.beginPath();
+  ctx.arc(-5, 0, 5.5, 0, Math.PI * 2);
+  ctx.fill();
+
+  for (const [col, lw] of [['#14161F', 10], [enemy.shieldFlashTimer > 0 ? '#FFFFFF' : '#1D6BFF', 5.5]]) {
+    ctx.strokeStyle = col;
+    ctx.lineWidth = lw;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.arc(0, 0, r + 2, -Math.PI * 0.48, Math.PI * 0.48);
+    ctx.stroke();
+  }
+}
+
+function drawInkStampedShape(ctx, pathFn, r, fillColor, lineWidth) {
+  ctx.fillStyle = '#14161F';
+  pathFn(ctx, 3, 3, r);
+  ctx.fill();
+  ctx.fillStyle = fillColor;
+  pathFn(ctx, 0, 0, r);
+  ctx.fill();
+  ctx.strokeStyle = '#14161F';
+  ctx.lineWidth = lineWidth;
+  ctx.stroke();
+}
+
+function drawCleaveCorridor(ctx, x1, y1, x2, y2, width, alpha, overdrive) {
+  ctx.save();
+  ctx.globalAlpha = alpha;
+  ctx.lineCap = 'round';
+  const layers = [
+    ['#14161F', width + 6],
+    [overdrive ? '#FFE082' : '#FFB703', width],
+    ['#FFFFFF', Math.max(6, width * 0.28)],
+  ];
+  for (const [color, lw] of layers) {
+    ctx.strokeStyle = color;
+    ctx.lineWidth = lw;
+    ctx.beginPath();
+    ctx.moveTo(x1, y1);
+    ctx.lineTo(x2, y2);
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+function drawArticulatedChain(ctx, x1, y1, x2, y2, overdrive) {
+  const dist = Math.hypot(x2 - x1, y2 - y1) || 1;
+  const links = Math.max(5, Math.floor(dist / 16));
+  const angle = Math.atan2(y2 - y1, x2 - x1);
+  ctx.fillStyle = overdrive ? '#FFE082' : '#FFB703';
+  ctx.strokeStyle = '#14161F';
+  ctx.lineWidth = 2.2;
+
+  for (let i = 1; i < links; i += 1) {
+    const t = i / links;
+    ctx.save();
+    ctx.translate(x1 + (x2 - x1) * t, y1 + (y2 - y1) * t);
+    ctx.rotate(angle);
+    ctx.beginPath();
+    ctx.ellipse(0, 0, 6.2, i % 2 === 0 ? 3.5 : 2.6, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+  }
+}
+
+function drawBellShape(ctx, ox, oy, r) {
+  ctx.beginPath();
+  ctx.moveTo(ox - r * 0.45, oy - r * 0.8);
+  ctx.quadraticCurveTo(ox, oy - r * 1.05, ox + r * 0.45, oy - r * 0.8);
+  ctx.lineTo(ox + r * 0.72, oy + r * 0.28);
+  ctx.lineTo(ox + r * 0.95, oy + r * 0.62);
+  ctx.lineTo(ox - r * 0.95, oy + r * 0.62);
+  ctx.lineTo(ox - r * 0.72, oy + r * 0.28);
+  ctx.closePath();
+}
+
+function drawStrikerBodyPath(ctx, ox, oy, r) {
+  drawPolyPoints(ctx, ox, oy, [[r + 3, 0], [-r * 0.55, -r * 0.92], [-r * 0.88, 0], [-r * 0.55, r * 0.92]]);
+}
+
+function drawScarfPath(ctx, ox, oy, r) {
+  drawPolyPoints(ctx, ox, oy, [[0, -5], [-r * 1.4, -9], [-r * 0.95, 0], [-r * 1.4, 9], [0, 5]]);
+}
+
+function drawSkitterPath(ctx, ox, oy, r) {
+  drawPolyPoints(ctx, ox, oy, [[r + 3, 0], [-2, -r], [-r * 0.75, -r * 0.45], [-r * 0.4, 0], [-r * 0.75, r * 0.45], [-2, r]]);
+}
+
+function drawLancerPath(ctx, ox, oy, r) {
+  drawPolyPoints(ctx, ox, oy, [[r + 6, 0], [-r * 0.2, -r * 0.85], [-r * 0.95, -r * 0.55], [-r * 0.5, 0], [-r * 0.95, r * 0.55], [-r * 0.2, r * 0.85]]);
+}
+
+function drawPolyPoints(ctx, ox, oy, pts) {
+  ctx.beginPath();
+  pts.forEach(([px, py], idx) => {
+    if (idx === 0) ctx.moveTo(ox + px, oy + py);
+    else ctx.lineTo(ox + px, oy + py);
+  });
+  ctx.closePath();
+}
+
+function drawPolygonPath(ctx, ox, oy, r, sides, rotOffset) {
+  ctx.beginPath();
+  for (let i = 0; i < sides; i += 1) {
+    const a = rotOffset + (i * Math.PI * 2) / sides;
+    const px = ox + Math.cos(a) * r;
+    const py = oy + Math.sin(a) * r;
+    if (i === 0) ctx.moveTo(px, py);
+    else ctx.lineTo(px, py);
+  }
+  ctx.closePath();
+}
+
+function drawMiniHpPips(ctx, x, y, hp, maxHp) {
+  const w = 8;
+  const gap = 3;
+  const totalW = maxHp * w + (maxHp - 1) * gap;
+  const startX = x - totalW * 0.5;
+  for (let i = 0; i < maxHp; i += 1) {
+    ctx.fillStyle = i < hp ? '#F02835' : '#262C40';
+    ctx.strokeStyle = '#14161F';
+    ctx.lineWidth = 1.5;
+    ctx.fillRect(startX + i * (w + gap), y, w, 4.5);
+    ctx.strokeRect(startX + i * (w + gap), y, w, 4.5);
+  }
+}
+
+function clamp(value, min, max) {
+  return Math.max(min, Math.min(max, value));
+}

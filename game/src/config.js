@@ -1,0 +1,87 @@
+// Arena geometry, dual-biome palettes, combat tuning, and risk-reward scoring tables.
+
+export const ARENA_CONFIG = {
+  width: 1280,
+  height: 720,
+  marqueeHeight: 54,
+  hotbarHeight: 44,
+  gridSize: 48,
+  bounds: {
+    left: 24,
+    top: 66,
+    right: 1256,
+    bottom: 654,
+  },
+};
+
+export const BIOME_PALETTES = {
+  ivory: {
+    id: 'ivory',
+    label: 'IVORY FOUNDRY',
+    floor: '#F5EEE0',
+    grid: '#E6DBC6',
+    marquee: '#FDF8EC',
+    hotbar: '#EFE6D2',
+    ink: '#14161F',
+    trim: '#14161F',
+    threat: '#F02835',
+    player: '#1D6BFF',
+    gold: '#FFB703',
+    muted: '#6E675C',
+    cardBg: '#FDF8EC',
+  },
+  furnace: {
+    id: 'furnace',
+    label: 'CLOCKWORK FURNACE',
+    floor: '#141A2E',
+    grid: '#1E2742',
+    marquee: '#0D1222',
+    hotbar: '#0F1526',
+    ink: '#F5EEE0',
+    trim: '#FFB703',
+    threat: '#F02835',
+    player: '#3B82F6',
+    gold: '#FFB703',
+    muted: '#8D99B8',
+    cardBg: '#19223B',
+  },
+};
+
+export const COMBAT_TUNING = {
+  playerSpeed: 410,
+  playerRadius: 14,
+  dashSpeed: 920,
+  dashDuration: 0.18,
+  dashCooldown: 1.05,
+  postHitInvuln: 1.35,
+  grazeRadius: 30,
+  grazeDashRefund: 0.35,
+  grazeCooldownPerSource: 0.45,
+  tetherLength: 148,
+  bellRadius: 17,
+  bellAngularDamping: 0.94,
+  bellOrbitSpring: 16,
+  snapSpeed: 1440,
+  snapCooldown: 0.42,
+  snapRefundPerMultiHit: 0.08,
+  cleaveWidthNormal: 42,
+  cleaveWidthOverdrive: 56,
+  pointBlankDist: 130,
+  chainMax: 8,
+  chainDecayDuration: 4.8,
+  shardLifetime: 4.2,
+  shardMagnetRadius: 128,
+  hitstopLight: 0.03,
+  hitstopHeavy: 0.068,
+};
+
+export const RISK_SCORE_TABLE = {
+  outerHit: 100,
+  snapReel: 200,
+  pointBlankSnap: 350,
+  riskShard: 150,
+  nearMissGraze: 200,
+  bossKill: 5000,
+  waveClear: 400,
+  overdriveChain: 8,
+};
