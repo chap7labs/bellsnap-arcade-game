@@ -127,13 +127,13 @@ export function renderTelegraphLayers(ctx, state) {
 export function renderRiskShards(ctx, state) {
   for (const shard of state.shards) {
     if (shard.life < 0.75 && Math.floor(shard.life * 16) % 2 === 1) continue;
-    const r = (shard.radius || 8) * (1 + Math.sin(state.elapsedTime * 9 + shard.id) * 0.12);
+    const r = (shard.radius || 8) * 1.2 * (1 + Math.sin(state.elapsedTime * 9 + shard.id) * 0.12);
     ctx.save();
     ctx.translate(shard.x, shard.y);
     ctx.fillStyle = '#14161F';
     drawPolyPoints(ctx, 2.5, 2.5, [[0, -r], [r * 0.8, 0], [0, r], [-r * 0.8, 0]]);
     ctx.fill();
-    fillStrokePoly(ctx, 0, 0, [[0, -r], [r * 0.8, 0], [0, r], [-r * 0.8, 0]], '#FFB703', 2.2);
+    fillStrokePoly(ctx, 0, 0, [[0, -r], [r * 0.8, 0], [0, r], [-r * 0.8, 0]], '#FFB703', 2.6);
     ctx.fillStyle = '#FFE082';
     drawPolyPoints(ctx, 0, 0, [[0, -r + 2], [r * 0.45, 0], [-r * 0.45, 0]]);
     ctx.fill();
@@ -170,7 +170,47 @@ export function renderNearestThreatPointer(ctx, state) {
 
 function drawAcousticCourtyard(ctx, bounds, cx, cy, palette) {
   ctx.save();
-  ctx.globalAlpha = palette.dark ? 0.52 : 0.72;
+  const ringOrder = [...ACOUSTIC_RINGS].reverse();
+  const widths = [2, 2, 2.2, 2.6];
+  const spec = !palette.dark
+    ? {
+        fills: ['#F7F1E3', '#F1E3C2', '#E9CE96', '#E2B35A'],
+        strokes: ['#8C6635', '#8C6635', '#8C6635', '#8C6635'],
+        alphaFill: 1,
+      }
+    : palette.id === 'furnace'
+    ? {
+        fills: ['#182347', '#242B52', '#3B2E48', '#593335'],
+        strokes: ['#D98A1A', '#F59E0B', '#FFB703', '#FFE082'],
+        alphaFill: 1,
+      }
+    : palette.id === 'copper'
+    ? {
+        fills: ['#44291E', '#543222', '#6B3D24', '#854B24'],
+        strokes: ['#C98A36', '#E5A23C', '#F5B942', '#FFE082'],
+        alphaFill: 1,
+      }
+    : {
+        fills: [palette.ringColor, palette.ringColor, palette.ringColor, palette.ringColor],
+        strokes: [palette.ringColor, palette.ringColor, palette.ringColor, palette.ringColor],
+        alphaFill: [0.08, 0.14, 0.22, 0.3],
+        alphaStroke: [0.55, 0.68, 0.82, 0.95],
+      };
+
+  ringOrder.forEach((ring, idx) => {
+    ctx.globalAlpha = Array.isArray(spec.alphaFill) ? spec.alphaFill[idx] : spec.alphaFill;
+    fillCircle(ctx, cx, cy, ring.radius, spec.fills[idx]);
+    ctx.globalAlpha = Array.isArray(spec.alphaStroke) ? spec.alphaStroke[idx] : 1;
+    strokeCircle(ctx, cx, cy, ring.radius, spec.strokes[idx], widths[idx]);
+    if (idx % 2 === 1) {
+      ctx.setLineDash([7, 9]);
+      ctx.globalAlpha = 0.52;
+      strokeCircle(ctx, cx, cy, ring.radius - 7, spec.strokes[idx], 1.4);
+      ctx.setLineDash([]);
+    }
+  });
+
+  ctx.globalAlpha = palette.dark ? 0.24 : 0.36;
   for (let i = 0; i < 12; i += 1) {
     const a = (i * Math.PI) / 6;
     drawLine(ctx, cx + Math.cos(a) * 52, cy + Math.sin(a) * 52, cx + Math.cos(a) * 660, cy + Math.sin(a) * 660, palette.grid, 1.5);
@@ -178,34 +218,7 @@ function drawAcousticCourtyard(ctx, bounds, cx, cy, palette) {
   drawLine(ctx, bounds.left, cy, bounds.right, cy, palette.grid, 1.5);
   drawLine(ctx, cx, bounds.top, cx, bounds.bottom, palette.grid, 1.5);
 
-  const ringOrder = [...ACOUSTIC_RINGS].reverse();
-  const tints = [0.035, 0.05, 0.07, 0.1];
-  const strokes = [0.28, 0.34, 0.42, 0.52];
-  ringOrder.forEach((ring, idx) => {
-    ctx.globalAlpha = tints[idx];
-    fillCircle(ctx, cx, cy, ring.radius, palette.ringColor);
-    ctx.globalAlpha = strokes[idx];
-    strokeCircle(ctx, cx, cy, ring.radius, palette.ringColor, idx === 3 ? 2.4 : 1.8);
-    if (idx % 2 === 1) {
-      ctx.setLineDash([7, 9]);
-      ctx.globalAlpha = strokes[idx] * 0.65;
-      strokeCircle(ctx, cx, cy, ring.radius - 7, palette.ringColor, 1.3);
-      ctx.setLineDash([]);
-    }
-  });
-
-  ctx.globalAlpha = palette.dark ? 0.64 : 0.7;
-  for (const ring of ACOUSTIC_RINGS) {
-    if (ring.radius >= 300) {
-      drawLabel(ctx, ring.label, cx - ring.radius + 16, cy, 12, palette.ringColor);
-      drawLabel(ctx, ring.label, cx + ring.radius - 16, cy, 12, palette.ringColor);
-    } else {
-      drawLabel(ctx, ring.label, cx, cy - ring.radius + 13, 12, palette.ringColor);
-      drawLabel(ctx, ring.label, cx, cy + ring.radius - 13, 12, palette.ringColor);
-    }
-  }
-
-  ctx.globalAlpha = palette.dark ? 0.24 : 0.2;
+  ctx.globalAlpha = palette.dark ? 0.28 : 0.24;
   ctx.strokeStyle = palette.ringColor;
   ctx.fillStyle = palette.ringColor;
   ctx.lineWidth = 2;
@@ -215,6 +228,21 @@ function drawAcousticCourtyard(ctx, bounds, cx, cy, palette) {
   ctx.fill();
   ctx.stroke();
   fillCircle(ctx, cx, cy + 22, 5, palette.ringColor);
+
+  ctx.globalAlpha = 1;
+  for (const ring of ACOUSTIC_RINGS) {
+    const high = ring.mult >= 4;
+    const pts =
+      ring.radius >= 300
+        ? [[cx - ring.radius + 22, cy], [cx + ring.radius - 22, cy]]
+        : ring.radius >= 200
+        ? [[cx, cy - ring.radius + 15], [cx, cy + ring.radius - 15]]
+        : [[cx, cy + ring.radius - 15]];
+    for (const [sx, sy] of pts) {
+      drawBox(ctx, { x: sx - 17, y: sy - 10.5, w: 34, h: 21 }, '#14161F', high ? '#FFB703' : '#8C6635', 1.8, 5);
+      drawLabel(ctx, ring.label, sx, sy + 0.5, 14, high ? '#FFE082' : '#FDF8EC');
+    }
+  }
   ctx.restore();
 }
 

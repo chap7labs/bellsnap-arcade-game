@@ -11,8 +11,6 @@ import {
   textWidth,
 } from './renderEntities.js';
 
-const THREAT_COLORS = { lancer: '#F02835', mortar: '#A81420', ward: '#1D6BFF', skitter: '#D97706', boss: '#FFB703' };
-
 export function renderTopArcadeMarquee(ctx, state) {
   const palette = BIOME_PALETTES[state.biome] || BIOME_PALETTES.ivory;
   const h = ARENA_CONFIG.marqueeHeight;
@@ -73,24 +71,24 @@ export function renderTopArcadeMarquee(ctx, state) {
 export function renderBossHealthStrip(ctx, state) {
   const boss = state.boss;
   if (!boss) return;
-  const w = 660;
-  const h = 34;
+  const w = 720;
+  const h = 40;
   const x = (ARENA_CONFIG.width - w) * 0.5;
-  const y = 58;
+  const y = 56;
   const hpRatio = clamp(boss.hp / Math.max(1, boss.maxHp), 0, 1);
 
   ctx.save();
   ctx.strokeStyle = '#14161F';
-  ctx.lineWidth = 7;
-  drawRoundedRect(ctx, x, y, w, h, 7);
+  ctx.lineWidth = 7.5;
+  drawRoundedRect(ctx, x, y, w, h, 8);
   ctx.stroke();
-  drawBox(ctx, { x, y, w, h }, '#0B1020', '#FDF8EC', 3, 7);
-  drawLabel(ctx, `${boss.name || 'CLOCKWORK KILN'} · PHASE ${boss.phase}`, x + 14, y + h * 0.5 + 0.5, 15, '#FDF8EC', 'left');
+  drawBox(ctx, { x, y, w, h }, '#0B1020', '#FFB703', 3.5, 8);
+  drawLabel(ctx, `BOSS: ${boss.name || 'CLOCKWORK KILN'} · PHASE ${boss.phase}`, x + 14, y + h * 0.5 + 0.5, 16, '#FFE082', 'left');
 
-  const barX = x + 288;
-  const barY = y + 6;
-  const barW = w - 302;
-  const barH = h - 12;
+  const barX = x + 362;
+  const barY = y + 7;
+  const barW = w - 376;
+  const barH = h - 14;
   ctx.fillStyle = '#18213D';
   ctx.fillRect(barX, barY, barW, barH);
   const fillW = barW * hpRatio;
@@ -98,7 +96,7 @@ export function renderBossHealthStrip(ctx, state) {
     ctx.fillStyle = '#FF2A42';
     ctx.fillRect(barX, barY, fillW, barH);
     ctx.fillStyle = '#FFB703';
-    ctx.fillRect(barX, barY, fillW, 5);
+    ctx.fillRect(barX, barY, fillW, 6);
   }
   for (let s = 1; s < 10; s += 1) {
     drawLine(ctx, barX + (barW * s) / 10, barY, barX + (barW * s) / 10, barY + barH, '#0B1020', 2.2);
@@ -116,13 +114,13 @@ export function renderFeatToast(ctx, state) {
   }
   const temper = state.temperToast;
   if (temper && temper.timer > 0) {
-    const ty = state.boss ? 96 : feat && feat.timer > 0 ? 108 : 74;
+    const ty = state.boss ? 102 : feat && feat.timer > 0 ? 108 : 74;
     drawToastRibbon(ctx, ty, 456, 28, temper.timer, '#D97706', '#D9A73B', `TEMPER: ${temper.name} · ${temper.desc}`);
   }
 }
 
 export function renderBottomAbilityBar(ctx, state, audioMuted = false) {
-  const barW = 1056;
+  const barW = 1144;
   const barH = 44;
   const barX = (ARENA_CONFIG.width - barW) * 0.5;
   const barY = 664;
@@ -133,37 +131,63 @@ export function renderBottomAbilityBar(ctx, state, audioMuted = false) {
   drawBox(ctx, { x: barX, y: barY, w: barW, h: barH }, '#EFE6D2', '#14161F', 2.5, 8);
 
   for (const c of [
-    { x: barX + 10, w: 196, label: '[SPACE/LMB] SNAP-REEL', ratio: snapRatio, accent: '#FFB703', readyText: 'READY' },
-    { x: barX + 212, w: 220, label: '[SHIFT/RMB] GRAZE-DASH', ratio: dashRatio, accent: '#1D6BFF', readyText: 'READY' },
-    { x: barX + 438, w: 76, label: '[R] RETRY', ratio: 1, accent: '#E2D6BE', readyText: '' },
-    { x: barX + 520, w: 82, label: audioMuted ? '[M] SFX OFF' : '[M] SFX', ratio: 1, accent: audioMuted ? '#F02835' : '#1D6BFF', readyText: '' },
+    { x: barX + 8, w: 192, label: '[SPACE/LMB] SNAP-REEL', ratio: snapRatio, accent: '#FFB703', readyText: 'READY' },
+    { x: barX + 206, w: 218, label: '[SHIFT/RMB] GRAZE-DASH', ratio: dashRatio, accent: '#1D6BFF', readyText: 'READY' },
+    { x: barX + 430, w: 74, label: '[R] RETRY', ratio: 1, accent: '#E2D6BE', readyText: '' },
+    { x: barX + 510, w: 78, label: audioMuted ? '[M] SFX OFF' : '[M] SFX', ratio: 1, accent: audioMuted ? '#F02835' : '#1D6BFF', readyText: '' },
   ]) {
     drawAbilityCell(ctx, { ...c, y: barY + 6, h: 32 });
   }
 
-  const pipBox = { x: barX + 608, y: barY + 6, w: 148, h: 32 };
-  drawBox(ctx, pipBox, '#FDF8EC', '#14161F', 1.8, 5);
-  drawLabel(ctx, 'NEXT 5s', pipBox.x + 8, pipBox.y + 16.5, 10, '#5D564C', 'left');
-  (state.nextThreatQueue || []).slice(0, 4).forEach((kind, i) => {
-    fillStrokeCircle(ctx, pipBox.x + 70 + i * 20, pipBox.y + 16, 6.5, THREAT_COLORS[kind] || '#F02835', 1.8);
-  });
+  const nextBox = { x: barX + 594, y: barY + 6, w: 256, h: 32 };
+  const nextText = formatNextThreatText(state);
+  drawBox(ctx, nextBox, '#FDF8EC', '#14161F', 1.8, 5);
+  fillStrokeCircle(ctx, nextBox.x + 13, nextBox.y + 16, 4.2, '#F02835', 1.6);
+  const nextFont = textWidth(ctx, nextText, 10.5, 800) > nextBox.w - 28 ? 9.5 : 10.5;
+  drawLabel(ctx, nextText, nextBox.x + 23, nextBox.y + 16.5, nextFont, '#14161F', 'left', 800);
 
   const mods = (state.activeMods || []).slice(0, 3);
-  const modX = barX + 762;
+  const modX = barX + 856;
   for (let i = 0; i < 3; i += 1) {
-    const px = modX + i * 96;
+    const px = modX + i * 94;
     const py = barY + 6;
     const mod = mods[i];
     if (mod) {
-      drawBox(ctx, { x: px, y: py, w: 92, h: 32 }, '#FDF8EC', '#B45309', 2, 5);
+      drawBox(ctx, { x: px, y: py, w: 90, h: 32 }, '#FDF8EC', '#B45309', 2, 5);
       drawBox(ctx, { x: px + 5, y: py + 6, w: 12, h: 20 }, mod.accent || '#FFB703', '#14161F', 1.5, 3);
-      drawLabel(ctx, mod.tag || 'TMP', px + 54, py + 16.5, 11, '#14161F');
+      drawLabel(ctx, mod.tag || 'TMP', px + 52, py + 16.5, 11, '#14161F');
     } else {
-      drawBox(ctx, { x: px, y: py, w: 92, h: 32 }, '#E6DBC6', '#9C8F78', 1.5, 5);
-      drawLabel(ctx, 'TEMPER', px + 46, py + 16.5, 10, '#786B55', 'center', 800);
+      drawBox(ctx, { x: px, y: py, w: 90, h: 32 }, '#E6DBC6', '#9C8F78', 1.5, 5);
+      drawLabel(ctx, 'TEMPER', px + 45, py + 16.5, 10, '#786B55', 'center', 800);
     }
   }
   ctx.restore();
+}
+
+function formatNextThreatText(state) {
+  const enemies = state.enemies || [];
+  let lockT = Infinity;
+  let mortarT = Infinity;
+  for (const e of enemies) {
+    if (e.type === 'lancer') {
+      const t = e.telegraphTimer > 0 ? e.telegraphTimer : e.actionTimer > 0 ? e.actionTimer : Infinity;
+      if (t < lockT) lockT = t;
+    } else if (e.type === 'mortar' && e.actionTimer > 0 && e.actionTimer < mortarT) {
+      mortarT = e.actionTimer;
+    }
+  }
+  for (const m of state.mortars || []) {
+    const rem = (m.fuse || 1) - (m.elapsed || 0);
+    if (rem > 0.05 && rem < mortarT) mortarT = rem;
+  }
+  const items = [];
+  if (lockT < Infinity) items.push(['LOCK', lockT]);
+  if (mortarT < Infinity) items.push(['MORTAR', mortarT]);
+  if (state.boss && state.boss.laserTimer > 0.05) items.push(['BEAM', state.boss.laserTimer]);
+  items.sort((a, b) => a[1] - b[1]);
+  if (!items.length) items.push(['LOCK', 1.8], ['MORTAR', 3.4]);
+  else if (items.length === 1) items.push(items[0][0] === 'LOCK' ? ['MORTAR', 3.4] : ['LOCK', 1.8]);
+  return `NEXT: ${items.slice(0, 2).map(([k, t]) => `${k} ${t.toFixed(1)}s`).join(' · ')}`;
 }
 
 export function renderComicCallouts(ctx, state) {

@@ -93,7 +93,7 @@ export function renderEnemySprites(ctx, state) {
       ctx.fill();
       if (stroke) {
         ctx.strokeStyle = stroke;
-        ctx.lineWidth = 2.4;
+        ctx.lineWidth = 2.8;
         ctx.stroke();
       }
     }
@@ -105,7 +105,7 @@ export function renderEnemySprites(ctx, state) {
   const tagged = new Set();
 
   for (const enemy of state.enemies) {
-    const r = enemy.radius * S;
+    const r = enemy.radius * S * (enemy.type === 'skitter' ? 1.2 : 1);
     ctx.save();
     ctx.translate(enemy.x, enemy.y);
     drawGroundShadow(ctx, 0, 0, r * 1.05, r * 0.62);
@@ -141,7 +141,7 @@ export function drawRosterIcon(ctx, kind, cx, cy, scale = 1) {
   ctx.save();
   ctx.translate(cx, cy);
   if (kind === 'pendulum' || kind === 'kiln' || kind === 'carillon') {
-    ctx.scale(scale * 0.37, scale * 0.37);
+    ctx.scale(scale * 0.34, scale * 0.34);
     drawBossBody(ctx, { bossKind: kind, coreRadius: 30, plateRadius: 50, phase: 1, plateAngle: 0.32, hitFlashTimer: 0 }, 0.25);
   } else {
     ctx.scale(scale * 0.88, scale * 0.88);
@@ -357,12 +357,16 @@ function drawBossBody(ctx, boss, elapsed) {
   }
 
   ctx.save();
+  fillCircle(ctx, 0, 0, plateR + 22, 'rgba(255, 86, 36, 0.32)');
+  ctx.setLineDash([10, 7]);
+  strokeCircle(ctx, 0, 0, plateR + 14, '#FFB703', 2.6);
+  ctx.setLineDash([]);
   ctx.rotate(-boss.plateAngle * 0.5);
-  drawInkStampedShape(ctx, (c, ox, oy, rad) => drawGearRingPath(c, ox, oy, rad, rad - 8, 12), r + 14, flash ? '#FFE082' : '#A81420', 3.6);
+  drawInkStampedShape(ctx, (c, ox, oy, rad) => drawGearRingPath(c, ox, oy, rad, rad - 11, 14), r + 22, flash ? '#FFE082' : '#B91C1C', 4.8);
   for (let i = 0; i < 8; i += 1) {
     ctx.save();
     ctx.rotate((i * Math.PI) / 4);
-    fillStrokeRect(ctx, r - 7, -3.5, 11, 7, boss.phase === 2 ? '#FFE082' : '#FFB703', '#14161F', 2);
+    fillStrokeRect(ctx, r - 8, -4.5, 16, 9, boss.phase >= 2 ? '#FFE082' : '#FFB703', '#14161F', 2.5);
     ctx.restore();
   }
   ctx.restore();
@@ -370,57 +374,57 @@ function drawBossBody(ctx, boss, elapsed) {
   for (let i = 0; i < 4; i += 1) {
     ctx.save();
     ctx.rotate(boss.plateAngle + (i * Math.PI) / 2);
-    fillStrokeRect(ctx, r * 0.55, -7, plateR - r * 0.55 - 8, 14, '#F02835', '#14161F', 2.6);
+    fillStrokeRect(ctx, r * 0.52, -9, plateR - r * 0.52 - 8, 18, '#F02835', '#14161F', 3.2);
     ctx.fillStyle = '#14161F';
-    ctx.fillRect(plateR - 10, -13, 20, 32);
-    fillStrokeRect(ctx, plateR - 13, -16, 20, 32, flash ? '#FFFFFF' : '#FFB703', '#14161F', 3.2);
+    ctx.fillRect(plateR - 12, -18, 26, 44);
+    fillStrokeRect(ctx, plateR - 16, -22, 26, 44, flash ? '#FFFFFF' : '#FFB703', '#14161F', 4);
     ctx.fillStyle = '#FFE082';
-    ctx.fillRect(plateR - 10, -12, 6, 24);
-    fillCircle(ctx, plateR + 1, -10, 2.2, '#14161F');
-    fillCircle(ctx, plateR + 1, 10, 2.2, '#14161F');
+    ctx.fillRect(plateR - 12, -16, 8, 32);
+    fillCircle(ctx, plateR + 2, -14, 3, '#14161F');
+    fillCircle(ctx, plateR + 2, 14, 3, '#14161F');
     ctx.restore();
   }
-  drawBossCoreEye(ctx, r - 8, boss.phase, elapsed);
+  drawBossCoreEye(ctx, r - 6, boss.phase, elapsed);
 }
 
 function drawBossCoreEye(ctx, rad, phase, elapsed) {
   const pulse = 1 + Math.sin(elapsed * 8) * 0.08;
-  fillStrokeCircle(ctx, 0, 0, rad * pulse, phase === 2 ? '#FF6B5B' : '#F02835', 3.4);
-  strokeCircle(ctx, 0, 0, Math.max(4, (rad - 7) * pulse), '#FFB703', 3);
-  fillCircle(ctx, 0, 0, 10.5 * pulse, '#FFE082');
-  fillCircle(ctx, 0, 0, 5.2, '#FFFFFF');
+  fillStrokeCircle(ctx, 0, 0, rad * pulse, phase >= 2 ? '#FF6B5B' : '#F02835', 4);
+  strokeCircle(ctx, 0, 0, Math.max(4, (rad - 9) * pulse), '#FFB703', 3.5);
+  fillCircle(ctx, 0, 0, rad * 0.42 * pulse, '#FFE082');
+  fillCircle(ctx, 0, 0, rad * 0.22 * pulse, '#FFFFFF');
 }
 
 function drawSingleEnemy(ctx, enemy) {
-  const r = enemy.radius * S;
+  const r = enemy.radius * S * (enemy.type === 'skitter' ? 1.2 : 1);
   const flash = enemy.hitFlashTimer > 0;
 
   if (enemy.type === 'skitter') {
     ctx.rotate(enemy.facingAngle);
-    drawInkStampedShape(ctx, drawSkitterPath, r, flash ? '#FFE082' : '#F02835', 3.5);
+    drawInkStampedShape(ctx, drawSkitterPath, r, flash ? '#FFE082' : '#F02835', 3.8);
     ctx.fillStyle = '#FFB703';
     ctx.strokeStyle = '#14161F';
-    ctx.lineWidth = 2;
+    ctx.lineWidth = 2.5;
     drawGearRingPath(ctx, 0, 0, r * 0.44 + 2.5, r * 0.44 - 1.5, 6);
     ctx.fill();
     ctx.stroke();
-    fillStrokeCircle(ctx, 0, 0, 4.2, '#FFE082', 2);
+    fillStrokeCircle(ctx, 0, 0, 4.8, '#FFE082', 2.5);
     return;
   }
 
   if (enemy.type === 'lancer') {
     const charging = enemy.telegraphTimer > 0;
     ctx.rotate(charging ? enemy.railAngle : enemy.facingAngle);
-    drawInkStampedShape(ctx, drawLancerPath, r, flash ? '#FFE082' : '#F02835', 3.5);
-    fillStrokePoly(ctx, 0, 0, [[r * 0.42, 0], [0, -4.5], [-r * 0.56, 0], [0, 4.5]], '#FFB703', 2);
+    drawInkStampedShape(ctx, drawLancerPath, r, flash ? '#FFE082' : '#F02835', 3.8);
+    fillStrokePoly(ctx, 0, 0, [[r * 0.42, 0], [0, -4.5], [-r * 0.56, 0], [0, 4.5]], '#FFB703', 2.5);
     for (const py of [-r * 0.31, r * 0.31]) {
-      fillStrokeCircle(ctx, r * 1.14, py, charging ? 3.8 : 2.9, charging ? '#FFFFFF' : '#FFE082', 1.8);
+      fillStrokeCircle(ctx, r * 1.14, py, charging ? 4.2 : 3.2, charging ? '#FFFFFF' : '#FFE082', 2.5);
     }
     return;
   }
 
   if (enemy.type === 'mortar') {
-    drawInkStampedShape(ctx, (c, ox, oy, rad) => drawPolygonPath(c, ox, oy, rad, 8, Math.PI / 8), r, flash ? '#FFE082' : '#A81420', 3.6);
+    drawInkStampedShape(ctx, (c, ox, oy, rad) => drawPolygonPath(c, ox, oy, rad, 8, Math.PI / 8), r, flash ? '#FFE082' : '#A81420', 3.8);
     for (let i = 0; i < 4; i += 1) {
       for (const [ang, x, y, w, h, col] of [
         [Math.PI / 4 + (i * Math.PI) / 2, r * 0.52, -4, r * 0.34, 8, '#FFB703'],
@@ -428,19 +432,19 @@ function drawSingleEnemy(ctx, enemy) {
       ]) {
         ctx.save();
         ctx.rotate(ang);
-        fillStrokeRect(ctx, x, y, w, h, col, '#14161F', 2);
+        fillStrokeRect(ctx, x, y, w, h, col, '#14161F', 2.5);
         ctx.restore();
       }
     }
-    fillStrokeCircle(ctx, 0, 0, r * 0.48, '#FFB703', 2.6);
+    fillStrokeCircle(ctx, 0, 0, r * 0.48, '#FFB703', 2.8);
     fillCircle(ctx, 0, 0, r * 0.3, '#F02835');
     fillCircle(ctx, 0, 0, r * 0.14, '#FFE082');
     return;
   }
 
   ctx.rotate(enemy.facingAngle);
-  drawInkStampedShape(ctx, drawWardBodyPath, r, flash ? '#FFE082' : '#F02835', 3.6);
-  drawLine(ctx, -r * 0.25, -r * 0.56, -r * 0.25, r * 0.56, '#14161F', 2);
+  drawInkStampedShape(ctx, drawWardBodyPath, r, flash ? '#FFE082' : '#F02835', 3.8);
+  drawLine(ctx, -r * 0.25, -r * 0.56, -r * 0.25, r * 0.56, '#14161F', 2.5);
   fillCircle(ctx, -r * 0.42, 0, 5.8, '#FF6B5B');
 
   ctx.lineCap = 'round';
@@ -457,7 +461,7 @@ function drawSingleEnemy(ctx, enemy) {
   ctx.arc(0, 0, r + 4, -Math.PI * 0.34, Math.PI * 0.26);
   ctx.stroke();
   for (const ang of [-0.92, 0, 0.92]) {
-    fillStrokeCircle(ctx, Math.cos(ang) * (r + 2.5), Math.sin(ang) * (r + 2.5), 2.5, '#FFB703', 1.6);
+    fillStrokeCircle(ctx, Math.cos(ang) * (r + 2.5), Math.sin(ang) * (r + 2.5), 2.8, '#FFB703', 2.5);
   }
 }
 
@@ -468,7 +472,8 @@ function drawArchetypeTag(ctx, enemy, r, isDark) {
   const ph = 17;
   const { bounds } = ARENA_CONFIG;
   const px = clamp(enemy.x - pw * 0.5, bounds.left + 6, bounds.right - pw - 6);
-  const py = enemy.y + r + ph + 10 > bounds.bottom ? enemy.y - r - ph - 6 : enemy.y + r + 7;
+  const pad = enemy.telegraphTimer > 0 ? 22 : 7;
+  const py = enemy.y + r + ph + pad + 3 > bounds.bottom ? enemy.y - r - ph - 6 : enemy.y + r + pad;
   drawBox(ctx, { x: px, y: py, w: pw, h: ph }, isDark ? '#0E1529' : 'rgba(253, 248, 236, 0.92)', isDark ? '#FFB703' : '#14161F', 1.5, 4);
   drawLabel(ctx, label, px + pw * 0.5, py + ph * 0.5 + 0.5, 10, isDark ? '#F5EEE0' : '#14161F', 'center', 800);
   ctx.restore();
@@ -501,14 +506,28 @@ function drawLockedThreatCountdown(ctx, state) {
   if (!target) return;
 
   const { bounds } = ARENA_CONFIG;
-  const bw = 42;
-  const bh = 18;
-  const rightX = target.x + target.r + 8;
-  const bx = rightX + bw <= bounds.right - 6 ? rightX : clamp(target.x - target.r - bw - 8, bounds.left + 6, bounds.right - bw - 6);
-  const by = clamp(target.y - bh * 0.5, bounds.top + 6, bounds.bottom - bh - 6);
+  const pulse = 0.5 + 0.5 * Math.sin((state.elapsedTime || 0) * 14);
+  const hr = target.r + (target.r >= 40 ? 6 : 11) + pulse * 3.5;
   ctx.save();
-  drawBox(ctx, { x: bx, y: by, w: bw, h: bh }, '#F02835', '#14161F', 2, 5);
-  drawLabel(ctx, `${target.rem.toFixed(2)}s`, bx + bw * 0.5, by + bh * 0.5 + 0.5, 11, '#FFFFFF');
+  strokeCircle(ctx, target.x, target.y, hr, '#14161F', 4.6);
+  strokeCircle(ctx, target.x, target.y, hr, '#F02835', 2.6);
+  for (let i = 0; i < 4; i += 1) {
+    const a = (i * Math.PI) / 2;
+    const x1 = target.x + Math.cos(a) * (hr - 5);
+    const y1 = target.y + Math.sin(a) * (hr - 5);
+    const x2 = target.x + Math.cos(a) * (hr + 6);
+    const y2 = target.y + Math.sin(a) * (hr + 6);
+    drawLine(ctx, x1, y1, x2, y2, '#14161F', 4);
+    drawLine(ctx, x1, y1, x2, y2, '#FFE082', 2);
+  }
+
+  const bw = 48;
+  const bh = 21;
+  const rightX = target.x + target.r + 12;
+  const bx = rightX + bw <= bounds.right - 6 ? rightX : clamp(target.x - target.r - bw - 12, bounds.left + 6, bounds.right - bw - 6);
+  const by = clamp(target.y - bh * 0.5, bounds.top + 6, bounds.bottom - bh - 6);
+  drawBox(ctx, { x: bx, y: by, w: bw, h: bh }, '#F02835', '#14161F', 2.4, 5);
+  drawLabel(ctx, `${target.rem.toFixed(2)}s`, bx + bw * 0.5, by + bh * 0.5 + 0.5, 12, '#FFFFFF');
   ctx.restore();
 }
 
