@@ -49,6 +49,12 @@ export function createInputController(canvas) {
         edgeQueue.add('mute');
       } else if (code === 'KeyP' || code === 'Escape') {
         edgeQueue.add('pause');
+      } else if (code === 'Digit1') {
+        edgeQueue.add('choice0');
+      } else if (code === 'Digit2') {
+        edgeQueue.add('choice1');
+      } else if (code === 'Digit3') {
+        edgeQueue.add('choice2');
       }
     }
   };
@@ -130,6 +136,10 @@ export function sampleSameFrameInput(controller, nowMs = getNowMs()) {
   const restartPressed = consumeEdge(controller.edgeQueue, 'restart');
   const mutePressed = consumeEdge(controller.edgeQueue, 'mute');
   const confirmPressed = consumeEdge(controller.edgeQueue, 'confirm');
+  const c0 = consumeEdge(controller.edgeQueue, 'choice0');
+  const c1 = consumeEdge(controller.edgeQueue, 'choice1');
+  const c2 = consumeEdge(controller.edgeQueue, 'choice2');
+  const choiceIndex = c0 ? 0 : c1 ? 1 : c2 ? 2 : -1;
 
   return {
     moveX,
@@ -143,6 +153,7 @@ export function sampleSameFrameInput(controller, nowMs = getNowMs()) {
     restartPressed,
     mutePressed,
     confirmPressed,
+    choiceIndex,
   };
 }
 

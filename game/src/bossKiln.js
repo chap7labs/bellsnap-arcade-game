@@ -1,18 +1,29 @@
-// Wave 5/10/15 Clockwork Kiln boss: rotating armor plates, 4-spoke laser cycle, Phase 2 overdrive.
+// Wave 5/10/15 Multi-Boss Roster: Brass Pendulum, Clockwork Kiln, and Grand Carillon.
 import { ARENA_CONFIG, COMBAT_TUNING, RISK_SCORE_TABLE } from './config.js';
+import { unlockFeatById } from './feats.js';
+import { getModBonus } from './foundryMods.js';
 import { applyPlayerDamage } from './player.js';
 import { awardNearMissGraze, awardRiskChainHit } from './scoring.js';
 import { emitComicCallout, emitImpactBurst, emitShockwaveRing } from './vfx.js';
 
+export const BOSS_ROSTER = [
+  { tier: 1, bossKind: 'pendulum', name: 'BRASS PENDULUM', spokeCount: 2, baseHp: 22 },
+  { tier: 2, bossKind: 'kiln', name: 'CLOCKWORK KILN', spokeCount: 4, baseHp: 34 },
+  { tier: 3, bossKind: 'carillon', name: 'GRAND CARILLON', spokeCount: 6, baseHp: 46 },
+];
+
 export function spawnClockworkKiln(state, waveNumber = 5) {
-  const tier = Math.max(1, Math.floor(waveNumber / 5));
-  const maxHp = 26 + (tier - 1) * 14;
+  const rawTier = Math.max(1, Math.floor(waveNumber / 5));
+  const tier = Math.min(BOSS_ROSTER.length, rawTier);
+  const spec = BOSS_ROSTER[tier - 1];
+  const maxHp = spec.baseHp + Math.max(0, rawTier - 3) * 10;
   const centerX = (ARENA_CONFIG.bounds.left + ARENA_CONFIG.bounds.right) * 0.5;
   const centerY = (ARENA_CONFIG.bounds.top + ARENA_CONFIG.bounds.bottom) * 0.5;
 
   state.boss = {
     id: state.nextEntityId++,
-    name: 'CLOCKWORK KILN',
+    bossKind: spec.bossKind,
+    name: spec.name,
     tier,
     x: centerX,
     y: centerY - 60,
@@ -27,7 +38,7 @@ export function spawnClockworkKiln(state, waveNumber = 5) {
     laserAngle: 0,
     laserState: 'telegraph',
     laserTimer: 1.25,
-    spokeCount: 4,
+    spokeCount: spec.spokeCount,
     spokeLength: 680,
     mortarTimer: 2.3,
     escortTimer: 6.5,
@@ -37,7 +48,7 @@ export function spawnClockworkKiln(state, waveNumber = 5) {
   };
 
   emitShockwaveRing(state, state.boss.x, state.boss.y, 140, '#FFB703');
-  emitComicCallout(state, state.boss.x, state.boss.y - 54, 'CLOCKWORK KILN AWAKENS!', '#FFB703');
+  emitComicCallout(state, state.boss.x, state.boss.y - 54, `${spec.name} AWAKENS!`, '#FFB703');
   return state.boss;
 }
 
@@ -158,6 +169,9 @@ export function damageKilnBoss(state, damage, hitKind = 'snapReel', callbacks = 
     const killBonus = RISK_SCORE_TABLE.bossKill * state.chain;
     state.score += killBonus;
     state.highScore = Math.max(state.highScore, state.score);
+    if (state.scoreBreakdown) {
+      state.scoreBreakdown.bossBounty += killBonus;
+    }
     state.lives = Math.min(state.maxLives, state.lives + 1);
     state.projectiles.length = 0;
     state.mortars.length = 0;
@@ -168,12 +182,14 @@ export function damageKilnBoss(state, damage, hitKind = 'snapReel', callbacks = 
       state,
       boss.x,
       boss.y - 42,
-      `KILN SHATTERED! +${killBonus.toLocaleString('en-US')}`,
+      `${boss.name} SHATTERED! +${killBonus.toLocaleString('en-US')}`,
       '#FFB703'
     );
 
+    const defeatedTier = boss.tier || 1;
     state.boss = null;
     state.biome = 'ivory';
+    unlockFeatById(state, defeatedTier >= 3 ? 'carillon_crown' : 'kiln_breaker');
     if (callbacks.onBossDefeated) {
       callbacks.onBossDefeated(state, killBonus);
     }
@@ -185,6 +201,7 @@ export function damageKilnBoss(state, damage, hitKind = 'snapReel', callbacks = 
 function resolveKilnLaserContacts(state, boss, callbacks) {
   const { player } = state;
   const beamHalfWidth = 8;
+  const grazeRadius = COMBAT_TUNING.grazeRadius + getModBonus(state, 'grazeRadius');
 
   for (let i = 0; i < boss.spokeCount; i += 1) {
     const angle = boss.laserAngle + (i * Math.PI * 2) / boss.spokeCount;
@@ -197,7 +214,7 @@ function resolveKilnLaserContacts(state, boss, callbacks) {
         state,
         {
           killerName: boss.name,
-          attackLabel: '4-SPOKE FURNACE LASER',
+          attackLabel: `${boss.spokeCount}-SPOKE FURNACE LASER`,
           x: boss.x,
           y: boss.y,
         },
@@ -206,7 +223,7 @@ function resolveKilnLaserContacts(state, boss, callbacks) {
       return;
     }
 
-    if (dist <= player.radius + beamHalfWidth + COMBAT_TUNING.grazeRadius) {
+    if (dist <= player.radius + beamHalfWidth + grazeRadius) {
       awardNearMissGraze(state, boss, player.x, player.y, callbacks);
     }
   }

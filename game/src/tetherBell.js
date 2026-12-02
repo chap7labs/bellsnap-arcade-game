@@ -1,5 +1,7 @@
 // 148px brass tether-bell orbital physics, Snap-Reel cleave corridor, and hit resolution.
 import { ARENA_CONFIG, COMBAT_TUNING } from './config.js';
+import { checkAndUnlockFeats, unlockFeatById } from './feats.js';
+import { getModBonus } from './foundryMods.js';
 import { awardRiskChainHit } from './scoring.js';
 import { damageKilnBoss } from './bossKiln.js';
 import { emitComicCallout, emitImpactBurst, emitShockwaveRing } from './vfx.js';
@@ -22,10 +24,11 @@ export function stepTetherBellPhysics(state, dt, callbacks = {}) {
   const tangentX = -dy / currentDist;
   const tangentY = dx / currentDist;
   const playerTangentialSpeed = player.vx * tangentX + player.vy * tangentY;
-  bell.angularVel += (-playerTangentialSpeed * 0.022) * dt * 60 * 0.06;
+  const spinBoost = 1 + getModBonus(state, 'angularBoost');
+  bell.angularVel += (-playerTangentialSpeed * 0.022 * spinBoost) * dt * 60 * 0.06;
   bell.angularVel *= Math.pow(COMBAT_TUNING.bellAngularDamping, dt * 60);
-  if (Math.abs(bell.angularVel) < 1.35) {
-    bell.angularVel = bell.angularVel >= 0 ? 1.35 : -1.35;
+  if (Math.abs(bell.angularVel) < 1.35 * spinBoost) {
+    bell.angularVel = (bell.angularVel >= 0 ? 1.35 : -1.35) * spinBoost;
   }
   bell.angularVel = clamp(bell.angularVel, -9.5, 9.5);
   bell.angle += bell.angularVel * dt;
@@ -67,10 +70,11 @@ export function triggerSnapReel(state, callbacks = {}) {
   bell.snapTargetX = player.x;
   bell.snapTargetY = player.y;
   bell.hitIdsThisSnap = [];
-  bell.cleaveWidth =
+  const baseCleave =
     state.chain >= 8 ? COMBAT_TUNING.cleaveWidthOverdrive : COMBAT_TUNING.cleaveWidthNormal;
+  bell.cleaveWidth = baseCleave + getModBonus(state, 'cleaveWidth');
   bell.cleaveActiveTimer = 0.22;
-  bell.snapCooldown = COMBAT_TUNING.snapCooldown;
+  bell.snapCooldown = Math.max(0.14, COMBAT_TUNING.snapCooldown + getModBonus(state, 'snapCooldown'));
 
   state.vfx.cleaveCorridors.push({
     x1: bell.x,
@@ -93,6 +97,8 @@ export function triggerSnapReel(state, callbacks = {}) {
 export function resolveBellCleaveHits(state, callbacks = {}, isSnapCleave = false) {
   const { player, bell } = state;
   let hitsThisPass = 0;
+  let parriedThisPass = 0;
+  const bonusDmg = isSnapCleave ? getModBonus(state, 'bellDamage') : 0;
 
   if (isSnapCleave) {
     const halfWidth = bell.cleaveWidth * 0.5;
@@ -110,6 +116,8 @@ export function resolveBellCleaveHits(state, callbacks = {}, isSnapCleave = fals
       if (distToCorridor <= halfWidth + proj.radius) {
         emitImpactBurst(state, proj.x, proj.y, '#FFB703', 6);
         state.projectiles.splice(i, 1);
+        state.parryCount = (state.parryCount || 0) + 1;
+        parriedThisPass += 1;
       }
     }
   }
@@ -157,7 +165,7 @@ export function resolveBellCleaveHits(state, callbacks = {}, isSnapCleave = fals
       enemy.outerHitCooldown = 0.24;
     }
 
-    const damage = isSnapCleave ? 2 : 1;
+    const damage = (isSnapCleave ? 2 : 1) + bonusDmg;
     enemy.hp -= damage;
     enemy.hitFlashTimer = 0.14;
     hitsThisPass += 1;
@@ -184,6 +192,9 @@ export function resolveBellCleaveHits(state, callbacks = {}, isSnapCleave = fals
     }
 
     if (enemy.hp <= 0) {
+      if (enemy.type === 'ward') {
+        state.wardKills = (state.wardKills || 0) + 1;
+      }
       emitImpactBurst(state, enemy.x, enemy.y, '#F02835', 16);
       emitShockwaveRing(state, enemy.x, enemy.y, 70, '#F02835');
       state.enemies.splice(i, 1);
@@ -210,7 +221,7 @@ export function resolveBellCleaveHits(state, callbacks = {}, isSnapCleave = fals
       }
       const distFromPlayer = Math.hypot(boss.x - player.x, boss.y - player.y);
       const isPointBlank = isSnapCleave && distFromPlayer <= COMBAT_TUNING.pointBlankDist + 24;
-      const dmg = isSnapCleave ? (isPointBlank ? 4 : 3) : 1;
+      const dmg = (isSnapCleave ? (isPointBlank ? 4 : 3) : 1) + bonusDmg;
       const hitKind = isPointBlank ? 'pointBlankSnap' : isSnapCleave ? 'snapReel' : 'outerHit';
       hitsThisPass += 1;
       damageKilnBoss(state, dmg, hitKind, callbacks);
@@ -223,6 +234,12 @@ export function resolveBellCleaveHits(state, callbacks = {}, isSnapCleave = fals
       bell.snapCooldown - COMBAT_TUNING.snapRefundPerMultiHit
     );
   }
+  if (isSnapCleave && bell.hitIdsThisSnap.length >= 3) {
+    unlockFeatById(state, 'triple_clang');
+  }
+  if (hitsThisPass > 0 || parriedThisPass > 0) {
+    checkAndUnlockFeats(state);
+  }
 }
 
 function stepSnapReelFlight(state, dt, callbacks) {
@@ -233,7 +250,7 @@ function stepSnapReelFlight(state, dt, callbacks) {
   const dx = bell.snapTargetX - bell.x;
   const dy = bell.snapTargetY - bell.y;
   const dist = Math.hypot(dx, dy);
-  const stepDist = COMBAT_TUNING.snapSpeed * dt;
+  const stepDist = (COMBAT_TUNING.snapSpeed + getModBonus(state, 'snapSpeed')) * dt;
 
   if (dist <= stepDist + 28) {
     // Bell snaps into the Striker's hand, then rebounds back onto the opposite tether arc.

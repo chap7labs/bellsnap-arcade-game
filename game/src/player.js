@@ -1,6 +1,7 @@
 // Striker 8-way movement, 0.18s i-frame Graze-Dash, nearest-threat tracking, and damage handling.
 import { ARENA_CONFIG, COMBAT_TUNING } from './config.js';
 import { recordFatalHitReason } from './deathDiagnostics.js';
+import { getModBonus } from './foundryMods.js';
 import { emitComicCallout, emitImpactBurst, emitShockwaveRing } from './vfx.js';
 
 export function stepPlayerMovement(state, input, dt) {
@@ -72,7 +73,7 @@ export function triggerGrazeDash(state, input, callbacks = {}) {
   player.dashDirY = dirY / len;
   player.isDashing = true;
   player.dashTimer = COMBAT_TUNING.dashDuration;
-  player.dashCooldown = COMBAT_TUNING.dashCooldown;
+  player.dashCooldown = Math.max(0.25, COMBAT_TUNING.dashCooldown + getModBonus(state, 'dashCooldown'));
 
   emitShockwaveRing(state, player.x, player.y, 44, '#1D6BFF');
   emitImpactBurst(state, player.x, player.y, '#1D6BFF', 7);
@@ -111,7 +112,7 @@ export function findNearestThreat(state) {
     consider(mortar.x, mortar.y, 'SHARD MORTAR RING');
   }
   if (state.boss) {
-    consider(state.boss.x, state.boss.y, 'CLOCKWORK KILN');
+    consider(state.boss.x, state.boss.y, state.boss.name || 'CLOCKWORK KILN');
   }
 
   return best;
@@ -124,6 +125,7 @@ export function applyPlayerDamage(state, sourceInfo, callbacks = {}) {
   }
 
   state.lives = Math.max(0, state.lives - 1);
+  state.waveDamaged = true;
   state.chain = 1;
   state.chainTimer = 0;
   player.invulnTimer = COMBAT_TUNING.postHitInvuln;

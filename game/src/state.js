@@ -20,6 +20,7 @@ export function createGameState(seed = 0x42454c4c) {
 
   return {
     phase: 'title',
+    mode: 'arcade',
     score: 0,
     highScore: topScore,
     highScores,
@@ -33,6 +34,17 @@ export function createGameState(seed = 0x42454c4c) {
     maxChain: 1,
     grazeCount: 0,
     cleaveCount: 0,
+    pointBlankCount: 0,
+    parryCount: 0,
+    shardCount: 0,
+    wardKills: 0,
+    lancerGrazes: 0,
+    waveDamaged: false,
+    activeMods: [],
+    modChoices: [],
+    unlockedFeats: [],
+    featToast: null,
+    scoreBreakdown: { snapChains: 0, graze: 0, bossBounty: 0, feats: 0 },
     waveScoreHistory: [],
     hitstopTimer: 0,
     screenShake: 0,
@@ -64,6 +76,7 @@ export function createGameState(seed = 0x42454c4c) {
 export function resetRunState(state, seed = 0x42454c4c) {
   const fresh = createGameState(seed);
   fresh.phase = 'playing';
+  fresh.mode = state && state.mode ? state.mode : 'arcade';
   fresh.credits = Math.max(1, state ? state.credits : 1);
   fresh.highScores = state && state.highScores ? state.highScores : fresh.highScores;
   fresh.highScore = Math.max(fresh.highScore, state ? state.highScore : 0);

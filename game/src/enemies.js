@@ -1,5 +1,6 @@
 // Escalating wave formations, 4 distinct enemy archetypes, telegraphed rails, and mortar zones.
 import { ARENA_CONFIG, COMBAT_TUNING } from './config.js';
+import { getModBonus } from './foundryMods.js';
 import { applyPlayerDamage } from './player.js';
 import { awardNearMissGraze } from './scoring.js';
 import { spawnClockworkKiln } from './bossKiln.js';
@@ -77,6 +78,7 @@ export function stepEnemyTelegraphs(state, dt, callbacks = {}) {
     );
 
     const postDist = Math.hypot(player.x - enemy.x, player.y - enemy.y);
+    const grazeRadius = COMBAT_TUNING.grazeRadius + getModBonus(state, 'grazeRadius');
     if (postDist <= player.radius + enemy.radius) {
       applyPlayerDamage(
         state,
@@ -88,7 +90,7 @@ export function stepEnemyTelegraphs(state, dt, callbacks = {}) {
         },
         callbacks
       );
-    } else if (postDist <= player.radius + enemy.radius + COMBAT_TUNING.grazeRadius) {
+    } else if (postDist <= player.radius + enemy.radius + grazeRadius) {
       awardNearMissGraze(state, enemy, (player.x + enemy.x) * 0.5, (player.y + enemy.y) * 0.5, callbacks);
     }
   }
@@ -133,7 +135,7 @@ export function stepEnemyProjectiles(state, dt, callbacks = {}) {
       continue;
     }
 
-    if (dist <= player.radius + proj.radius + COMBAT_TUNING.grazeRadius) {
+    if (dist <= player.radius + proj.radius + COMBAT_TUNING.grazeRadius + getModBonus(state, 'grazeRadius')) {
       awardNearMissGraze(state, proj, proj.x, proj.y, callbacks);
     }
   }
@@ -151,7 +153,8 @@ export function stepMortarZones(state, dt, callbacks = {}) {
 
     if (progress >= 0.72 && progress < 1) {
       const edgeDist = Math.abs(dist - mortar.radius);
-      if (edgeDist <= COMBAT_TUNING.grazeRadius + player.radius && dist > mortar.radius * 0.4) {
+      const grazeRadius = COMBAT_TUNING.grazeRadius + getModBonus(state, 'grazeRadius');
+      if (edgeDist <= grazeRadius + player.radius && dist > mortar.radius * 0.4) {
         awardNearMissGraze(state, mortar, player.x, player.y, callbacks);
       }
     }
@@ -274,7 +277,7 @@ function stepVoltLancerEnemy(state, enemy, toPlayerAngle, dist, dt, callbacks) {
     enemy.telegraphTimer -= dt;
 
     const railDist = pointToRayDist(state.player.x, state.player.y, enemy.x, enemy.y, enemy.railAngle, 900);
-    if (railDist <= COMBAT_TUNING.grazeRadius + state.player.radius) {
+    if (railDist <= COMBAT_TUNING.grazeRadius + getModBonus(state, 'grazeRadius') + state.player.radius) {
       awardNearMissGraze(state, enemy, state.player.x, state.player.y, callbacks);
     }
 

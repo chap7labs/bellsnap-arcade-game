@@ -15,10 +15,12 @@ export function recordFatalHitReason(state, sourceInfo = {}) {
     timingNote = 'GRAZE-DASH READY — UNUSED';
   }
 
+  const killerName = sourceInfo.killerName || (nearest ? nearest.label : 'ARENA HAZARD');
   state.fatalReport = {
-    killerName: sourceInfo.killerName || (nearest ? nearest.label : 'ARENA HAZARD'),
+    killerName,
     attackLabel: sourceInfo.attackLabel || 'LETHAL IMPACT',
     timingNote,
+    actionableFix: resolveActionableFix(killerName),
     hitX: Math.round(player.x),
     hitY: Math.round(player.y),
     sourceX: Math.round(typeof sourceInfo.x === 'number' ? sourceInfo.x : player.x),
@@ -32,6 +34,18 @@ export function recordFatalHitReason(state, sourceInfo = {}) {
   };
 
   return state.fatalReport;
+}
+
+function resolveActionableFix(killerName) {
+  const name = String(killerName || '').toUpperCase();
+  if (name.includes('LANCER')) return 'GRAZE-DASH PERPENDICULAR ON LASER LOCK';
+  if (name.includes('MORTAR')) return 'SNAP-REEL THROUGH BOLTS BEFORE RING BLOOM';
+  if (name.includes('WARD')) return 'FLANK OR SNAP-REEL BEHIND COBALT SHIELD';
+  if (name.includes('SKITTER')) return 'ORBIT WIDE THEN POINT-BLANK SNAP LUNGE';
+  if (name.includes('KILN') || name.includes('PENDULUM') || name.includes('CARILLON')) {
+    return 'GRAZE-DASH ACROSS BEAM ROTATION';
+  }
+  return 'GRAZE-DASH THROUGH FIRE AND SNAP-REEL';
 }
 
 export function buildFatalHitReport(state) {

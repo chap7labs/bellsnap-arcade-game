@@ -34,7 +34,7 @@ function runPackageExport(): void {
     const dossierPath = join(outDir, 'dossier.json');
     const dossierBytes = buildDossier(outDir, DOSSIER_CAPS);
     writeFileSync(dossierPath, dossierBytes);
-    console.log(`[main.ts] wrote dossier.json (${dossierBytes.byteLength} bytes)`);
+    console.log(`[main.ts v3.0.0] wrote dossier.json (${dossierBytes.byteLength} bytes)`);
   } catch (err: unknown) {
     if (err instanceof DossierError) {
       const limitLabel = err.limit ? ` (${err.limit})` : '';

@@ -5,6 +5,9 @@ import { createInputController, sampleSameFrameInput, consumeBufferedAction } fr
 import { stepTetherBellPhysics, triggerSnapReel } from './tetherBell.js';
 import { stepPlayerMovement, triggerGrazeDash } from './player.js';
 import { stepRiskShards, decayOverdriveChain } from './scoring.js';
+import { unlockFeatById } from './feats.js';
+import { FOUNDRY_MODS, rollModChoices, applyFoundryMod } from './foundryMods.js';
+import { selectArcadeMode, configureRunForMode, computeRunRank } from './modes.js';
 import {
   spawnWaveFormation,
   spawnEnemyAtSafeEdge,
@@ -37,11 +40,13 @@ import {
 import {
   renderTopArcadeMarquee,
   renderBossHealthStrip,
+  renderFeatToast,
   renderBottomAbilityBar,
   renderComicCallouts,
 } from './renderHud.js';
 import {
   renderTitleAttractScreen,
+  renderModPickerOverlay,
   renderGameOverDebrief,
   renderPauseOverlay,
 } from './renderScreens.js';
@@ -125,12 +130,48 @@ export function stepArcadeFrame(state, input, dt, audio = null, controller = nul
     audio.toggleMute();
   }
 
+  if (state.featToast) {
+    state.featToast.timer -= dt;
+    if (state.featToast.timer <= 0) {
+      state.featToast = null;
+    }
+  }
+
   if (state.phase === 'title') {
     state.elapsedTime += dt;
     stepTetherBellPhysics(state, dt * 0.65);
     stepVisualEffects(state, dt);
+    if (input.choiceIndex >= 0) {
+      selectArcadeMode(state, input.choiceIndex);
+    }
+    const modeButtons = input.confirmPressed && input.pointerActive ? state.uiRects?.modeButtons : null;
+    const hitMode = Array.isArray(modeButtons) && modeButtons.findIndex((b) => isPointInRect(input.pointerX, input.pointerY, b));
+    if (hitMode !== false && hitMode >= 0) {
+      selectArcadeMode(state, modeButtons[hitMode].id || hitMode);
+      return;
+    }
     if (input.confirmPressed || input.restartPressed) {
       instantRestartRun(state, audio, undefined, controller);
+    }
+    return;
+  }
+
+  if (state.phase === 'modpick') {
+    state.elapsedTime += dt;
+    stepVisualEffects(state, dt * 0.5);
+    if (input.restartPressed) {
+      instantRestartRun(state, audio, undefined, controller);
+      return;
+    }
+    const choices = state.modChoices || [];
+    let picked = input.choiceIndex >= 0 ? choices[input.choiceIndex] : null;
+    if (!picked && input.confirmPressed && Array.isArray(state.uiRects?.modCards)) {
+      const idx = state.uiRects.modCards.findIndex((r) => isPointInRect(input.pointerX, input.pointerY, r));
+      if (idx >= 0) picked = choices[idx];
+    }
+    if (picked) {
+      applyFoundryMod(state, picked.id);
+      advanceToNextWave(state);
     }
     return;
   }
@@ -205,6 +246,12 @@ export function stepArcadeFrame(state, input, dt, audio = null, controller = nul
     state.score += clearBonus;
     state.highScore = Math.max(state.highScore, state.score);
     recordWaveSnapshot(state);
+    if (!state.waveDamaged) {
+      unlockFeatById(state, 'no_hit_wave');
+    }
+    if (state.waveTimer <= 14) {
+      unlockFeatById(state, 'speed_clear');
+    }
     emitComicCallout(
       state,
       ARENA_CONFIG.width * 0.5,
@@ -212,15 +259,28 @@ export function stepArcadeFrame(state, input, dt, audio = null, controller = nul
       `WAVE ${String(state.wave).padStart(2, '0')} CLEAR! +${clearBonus.toLocaleString('en-US')}`,
       '#FFB703'
     );
-    spawnWaveFormation(state, state.wave + 1);
+    if ((state.activeMods || []).length < FOUNDRY_MODS.length) {
+      state.modChoices = rollModChoices(state, 3);
+      state.phase = 'modpick';
+    } else {
+      advanceToNextWave(state);
+    }
   }
 }
 
+function advanceToNextWave(state) {
+  state.modChoices = [];
+  state.waveDamaged = false;
+  state.phase = 'playing';
+  const runCfg = configureRunForMode(state);
+  spawnWaveFormation(state, state.wave + (runCfg.bossRush ? 5 : 1));
+}
+
 export function instantRestartRun(state, audio = null, seed, controller = null) {
-  const nextSeed =
-    typeof seed === 'number'
-      ? seed
-      : ((Date.now() ^ Math.floor((state?.elapsedTime || 0) * 1000)) >>> 0) || 0x42454c4c;
+  const fallbackSeed =
+    ((Date.now() ^ Math.floor((state?.elapsedTime || 0) * 1000)) >>> 0) || 0x42454c4c;
+  const runCfg = configureRunForMode(state, fallbackSeed);
+  const nextSeed = typeof seed === 'number' ? seed : runCfg.seed;
 
   const nextState = resetRunState(state, nextSeed);
   nextState.uiRects = {};
@@ -232,7 +292,7 @@ export function instantRestartRun(state, audio = null, seed, controller = null) 
   if (audio && typeof audio.unlock === 'function') {
     audio.unlock();
   }
-  spawnWaveFormation(nextState, 1);
+  spawnWaveFormation(nextState, runCfg.startWave);
   return nextState;
 }
 
@@ -259,10 +319,13 @@ function renderArcadeScene(ctx, state, audioMuted) {
 
   renderTopArcadeMarquee(ctx, state);
   renderBossHealthStrip(ctx, state);
+  renderFeatToast(ctx, state);
   renderBottomAbilityBar(ctx, state, audioMuted);
 
   if (state.phase === 'title') {
     renderTitleAttractScreen(ctx, state);
+  } else if (state.phase === 'modpick') {
+    renderModPickerOverlay(ctx, state);
   } else if (state.phase === 'gameover') {
     renderGameOverDebrief(ctx, state);
   } else if (state.phase === 'paused') {
@@ -325,6 +388,7 @@ function setupTitleAttractBackdrop(state) {
 function buildQaSnapshot(state, audio) {
   return {
     phase: state.phase,
+    mode: state.mode,
     score: state.score,
     highScore: state.highScore,
     wave: state.wave,
@@ -334,6 +398,9 @@ function buildQaSnapshot(state, audio) {
     credits: state.credits,
     enemiesCount: state.enemies.length,
     hasBoss: Boolean(state.boss),
+    activeMods: (state.activeMods || []).map((mod) => mod.id),
+    unlockedFeats: [...(state.unlockedFeats || [])],
+    rank: computeRunRank(state.score),
     muted: Boolean(audio && audio.muted),
     fatalReport: state.fatalReport,
   };

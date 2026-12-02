@@ -1,5 +1,7 @@
 // Risk-reward chain scoring, Point-Blank Gold Risk Shards, Near-Miss Graze, and Overdrive decay.
 import { ARENA_CONFIG, COMBAT_TUNING, RISK_SCORE_TABLE } from './config.js';
+import { checkAndUnlockFeats } from './feats.js';
+import { getModBonus } from './foundryMods.js';
 import { emitComicCallout, emitImpactBurst, emitShockwaveRing } from './vfx.js';
 
 export function awardRiskChainHit(state, hitKind, x, y, callbacks = {}) {
@@ -8,9 +10,11 @@ export function awardRiskChainHit(state, hitKind, x, y, callbacks = {}) {
 
   state.score += points;
   state.highScore = Math.max(state.highScore, state.score);
-  state.chainTimer = COMBAT_TUNING.chainDecayDuration;
+  if (state.scoreBreakdown) state.scoreBreakdown.snapChains += points;
+  state.chainTimer = getChainDuration(state);
 
   if (hitKind === 'pointBlankSnap') {
+    state.pointBlankCount = (state.pointBlankCount || 0) + 1;
     spawnRiskShards(state, x, y, state.rng.int(2, 3));
     emitComicCallout(
       state,
@@ -25,6 +29,7 @@ export function awardRiskChainHit(state, hitKind, x, y, callbacks = {}) {
     emitComicCallout(state, x, y - 18, `CLANG! +${formatPoints(points)}`, '#F5EEE0');
   }
 
+  checkAndUnlockFeats(state);
   if (callbacks.onBellHit) {
     callbacks.onBellHit(state, hitKind, points);
   }
@@ -40,9 +45,12 @@ export function awardNearMissGraze(state, source, x, y, callbacks = {}) {
   const wasOverdrive = state.chain >= COMBAT_TUNING.chainMax;
 
   state.grazeCount += 1;
+  if (source.type === 'lancer' || source.ownerName === 'VOLT LANCER') {
+    state.lancerGrazes = (state.lancerGrazes || 0) + 1;
+  }
   state.chain = Math.min(COMBAT_TUNING.chainMax, state.chain + 1);
   state.maxChain = Math.max(state.maxChain, state.chain);
-  state.chainTimer = COMBAT_TUNING.chainDecayDuration;
+  state.chainTimer = getChainDuration(state);
   state.player.dashCooldown = Math.max(
     0,
     state.player.dashCooldown - COMBAT_TUNING.grazeDashRefund
@@ -51,6 +59,7 @@ export function awardNearMissGraze(state, source, x, y, callbacks = {}) {
   const points = RISK_SCORE_TABLE.nearMissGraze * state.chain;
   state.score += points;
   state.highScore = Math.max(state.highScore, state.score);
+  if (state.scoreBreakdown) state.scoreBreakdown.graze += points;
 
   const grazeColor = state.biome === 'furnace' ? '#5CE1FF' : '#1D6BFF';
   emitImpactBurst(state, x, y, grazeColor, 6);
@@ -62,6 +71,7 @@ export function awardNearMissGraze(state, source, x, y, callbacks = {}) {
     emitComicCallout(state, x, y - 20, `GRAZE  +${formatPoints(points)}`, grazeColor);
   }
 
+  checkAndUnlockFeats(state);
   if (callbacks.onGraze) {
     callbacks.onGraze(state, points);
   }
@@ -70,6 +80,8 @@ export function awardNearMissGraze(state, source, x, y, callbacks = {}) {
 
 export function stepRiskShards(state, dt, callbacks = {}) {
   const { player, shards } = state;
+  const magnetRadius = COMBAT_TUNING.shardMagnetRadius + getModBonus(state, 'shardMagnetRadius');
+  const chainDuration = getChainDuration(state);
 
   for (let i = shards.length - 1; i >= 0; i -= 1) {
     const shard = shards[i];
@@ -83,8 +95,8 @@ export function stepRiskShards(state, dt, callbacks = {}) {
     const dy = player.y - shard.y;
     const dist = Math.hypot(dx, dy) || 0.001;
 
-    if (dist <= COMBAT_TUNING.shardMagnetRadius) {
-      const pull = (1 - dist / COMBAT_TUNING.shardMagnetRadius) * 680;
+    if (dist <= magnetRadius) {
+      const pull = (1 - dist / magnetRadius) * 680;
       shard.vx += (dx / dist) * pull * dt;
       shard.vy += (dy / dist) * pull * dt;
     }
@@ -106,9 +118,14 @@ export function stepRiskShards(state, dt, callbacks = {}) {
       const points = RISK_SCORE_TABLE.riskShard * state.chain;
       state.score += points;
       state.highScore = Math.max(state.highScore, state.score);
-      state.chainTimer = COMBAT_TUNING.chainDecayDuration;
+      if (state.scoreBreakdown) {
+        state.scoreBreakdown.snapChains += points;
+      }
+      state.shardCount = (state.shardCount || 0) + 1;
+      state.chainTimer = chainDuration;
       emitImpactBurst(state, shard.x, shard.y, '#FFB703', 5);
       emitComicCallout(state, shard.x, shard.y - 16, `+${formatPoints(points)}`, '#FFB703');
+      checkAndUnlockFeats(state);
       if (callbacks.onShardPickup) {
         callbacks.onShardPickup(state, points);
       }
@@ -125,8 +142,12 @@ export function decayOverdriveChain(state, dt) {
   state.chainTimer -= dt;
   if (state.chainTimer <= 0) {
     state.chain = Math.max(1, state.chain - 1);
-    state.chainTimer = state.chain > 1 ? COMBAT_TUNING.chainDecayDuration * 0.65 : 0;
+    state.chainTimer = state.chain > 1 ? getChainDuration(state) * 0.65 : 0;
   }
+}
+
+function getChainDuration(state) {
+  return COMBAT_TUNING.chainDecayDuration + getModBonus(state, 'chainDecayDuration');
 }
 
 function spawnRiskShards(state, x, y, count) {
