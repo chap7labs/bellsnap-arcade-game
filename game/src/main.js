@@ -45,7 +45,6 @@ import {
   renderGameOverDebrief,
   renderPauseOverlay,
 } from './renderScreens.js';
-import { parseShowcaseParams, applyShowcaseScene } from './showcase.js';
 
 const FIXED_DT = 1 / 60;
 
@@ -58,41 +57,47 @@ export function bootBellsnapGame(canvas) {
   const state = createGameState();
   const audio = createBellAudioEngine();
   const controller = createInputController(canvas);
-  const showcase = parseShowcaseParams(typeof window !== 'undefined' ? window.location.search : '');
-  const isShowcase = Boolean(showcase.shot);
-
-  if (isShowcase) {
-    applyShowcaseScene(state, showcase);
-  } else {
-    setupTitleAttractBackdrop(state);
-  }
-
-  if (typeof window !== 'undefined') {
-    window.__BELLSNAP__ = {
-      getSnapshot: () => buildQaSnapshot(state, audio),
-      restart: () => instantRestartRun(state, audio),
-    };
-  }
+  setupTitleAttractBackdrop(state);
 
   let accumulator = 0;
   let lastTimestamp = typeof performance !== 'undefined' ? performance.now() : 0;
   let rafId = 0;
+  let loopStopped = false;
+
+  if (typeof window !== 'undefined') {
+    window.bellsnap = {
+      state,
+      audio,
+      controller,
+      renderNow: () => renderArcadeScene(ctx, state, audio.muted),
+      restart: () => instantRestartRun(state, audio),
+      getSnapshot: () => buildQaSnapshot(state, audio),
+      stopLoop: () => {
+        loopStopped = true;
+        if (typeof cancelAnimationFrame === 'function' && rafId) {
+          cancelAnimationFrame(rafId);
+          rafId = 0;
+        }
+      },
+    };
+  }
 
   const frameLoop = (nowMs) => {
+    if (loopStopped) return;
     const rawDt = Math.min(0.05, Math.max(0, (nowMs - lastTimestamp) / 1000));
     lastTimestamp = nowMs;
 
-    if (!isShowcase) {
-      accumulator += rawDt;
-      while (accumulator >= FIXED_DT) {
-        const input = sampleSameFrameInput(controller, nowMs);
-        stepArcadeFrame(state, input, FIXED_DT, audio, controller);
-        accumulator -= FIXED_DT;
-      }
+    accumulator += rawDt;
+    while (accumulator >= FIXED_DT) {
+      const input = sampleSameFrameInput(controller, nowMs);
+      stepArcadeFrame(state, input, FIXED_DT, audio, controller);
+      accumulator -= FIXED_DT;
     }
 
     renderArcadeScene(ctx, state, audio.muted);
-    rafId = requestAnimationFrame(frameLoop);
+    if (!loopStopped && typeof requestAnimationFrame === 'function') {
+      rafId = requestAnimationFrame(frameLoop);
+    }
   };
 
   renderArcadeScene(ctx, state, audio.muted);
@@ -105,8 +110,10 @@ export function bootBellsnapGame(canvas) {
     audio,
     controller,
     destroy() {
+      loopStopped = true;
       if (typeof cancelAnimationFrame === 'function' && rafId) {
         cancelAnimationFrame(rafId);
+        rafId = 0;
       }
       controller.destroy();
     },
@@ -328,7 +335,6 @@ function buildQaSnapshot(state, audio) {
     enemiesCount: state.enemies.length,
     hasBoss: Boolean(state.boss),
     muted: Boolean(audio && audio.muted),
-    showcaseLabel: state.showcaseLabel,
     fatalReport: state.fatalReport,
   };
 }

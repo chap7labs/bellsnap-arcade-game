@@ -18,7 +18,7 @@
 ### Biomes & Archetypes
 
 - **2 Contrasting Biomes:**
-  - **Ivory Kiln** (`IVORY FOUNDRY` — warm parchment stage with bold ink outlines and crisp `#F02835` threat telegraphs for standard waves)
+  - **Ivory Court** (`IVORY COURT` — warm parchment stage with bold ink outlines and crisp `#F02835` threat telegraphs for standard waves)
   - **Furnace Core** (`CLOCKWORK FURNACE` — deep obsidian-navy arena with glowing amber trim and laser spoke sweeps on every 5th boss wave)
 - **5 Enemy & Boss Archetypes:**
   - **Skitter Pin** — nimble flankers that rush the striker
@@ -27,13 +27,13 @@
   - **Mirror Ward** — directional-shield bruisers that must be flanked or snap-cleaved
   - **Clockwork Kiln** (Wave 5/10/15 Boss) — multi-plate rotating forge core with 4-spoke laser sweeps and Phase 2 Furnace Overclock
 
-### Modular Architecture
+### Modular Architecture (17 ES Modules under `game/src/`)
 
 - `game/index.html` & `game/styles.css` — static zero-dependency 1280x720 cabinet viewport
 - `game/src/config.js`, `rng.js`, `state.js` — arena geometry, dual-biome palettes, combat tuning, seeded RNG, and cabinet high-score state
 - `game/src/input.js`, `player.js`, `tetherBell.js` — 100ms action-buffered input, graze dash, and spring-damped tether-bell snap physics
 - `game/src/enemies.js`, `bossKiln.js`, `scoring.js`, `deathDiagnostics.js` — wave formations, boss AI, `x1`–`x8` risk-chain scoring, and killer spotlight debrief
-- `game/src/renderArena.js`, `renderEntities.js`, `renderHud.js`, `renderScreens.js`, `vfx.js`, `audio.js`, `showcase.js`, `main.js` — layered comic-ink vector renderer, WebAudio synth SFX, showcase capture hooks, and fixed-timestep 60 Hz loop
+- `game/src/renderArena.js`, `renderEntities.js`, `renderHud.js`, `renderScreens.js`, `vfx.js`, `audio.js`, `main.js` — layered comic-ink vector renderer, WebAudio synth SFX, and fixed-timestep 60 Hz loop
 - `main.ts` & `vendor/makefun-game.ts` — deterministic `/output/dossier.json` packager
 - `serve.ts` — local static HTTP server on `127.0.0.1:8080`
 

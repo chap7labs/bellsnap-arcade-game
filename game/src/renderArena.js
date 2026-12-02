@@ -14,8 +14,8 @@ export function renderBiomeArena(ctx, state) {
   const arenaW = bounds.right - bounds.left;
   const arenaH = bounds.bottom - bounds.top;
 
-  // Subtle recessed outer bevel around the playfield.
-  ctx.fillStyle = isFurnace ? '#070B16' : '#ECE2CE';
+  // Unified warm-ivory outer bezel around the playfield on all biomes.
+  ctx.fillStyle = '#ECE2CE';
   ctx.fillRect(0, 0, width, bounds.top);
   ctx.fillRect(0, bounds.bottom, width, height - bounds.bottom);
   ctx.fillRect(0, bounds.top, bounds.left, arenaH);
@@ -24,26 +24,13 @@ export function renderBiomeArena(ctx, state) {
   ctx.fillStyle = palette.floor;
   ctx.fillRect(bounds.left, bounds.top, arenaW, arenaH);
 
-  // Tile grid lines inside arena bounds.
+  // Tactile floor tiles, inlays, and recessed courtyard shadows inside arena bounds.
   ctx.save();
   ctx.beginPath();
   ctx.rect(bounds.left, bounds.top, arenaW, arenaH);
   ctx.clip();
 
-  ctx.strokeStyle = palette.grid;
-  ctx.lineWidth = 1.5;
-  for (let x = bounds.left + gridSize; x < bounds.right; x += gridSize) {
-    ctx.beginPath();
-    ctx.moveTo(x, bounds.top);
-    ctx.lineTo(x, bounds.bottom);
-    ctx.stroke();
-  }
-  for (let y = bounds.top + gridSize; y < bounds.bottom; y += gridSize) {
-    ctx.beginPath();
-    ctx.moveTo(bounds.left, y);
-    ctx.lineTo(bounds.right, y);
-    ctx.stroke();
-  }
+  drawFloorFlagstones(ctx, bounds, gridSize, isFurnace, palette.grid);
 
   const centerX = (bounds.left + bounds.right) * 0.5;
   const centerY = (bounds.top + bounds.bottom) * 0.5;
@@ -53,14 +40,24 @@ export function renderBiomeArena(ctx, state) {
   } else {
     drawIvoryCompassInlay(ctx, centerX, centerY);
   }
+
+  // Warm tabletop inner wall recess shadow along inner top & left edges.
+  ctx.fillStyle = isFurnace ? 'rgba(7, 11, 22, 0.28)' : 'rgba(20, 22, 31, 0.07)';
+  ctx.fillRect(bounds.left, bounds.top, arenaW, 12);
+  ctx.fillRect(bounds.left, bounds.top + 12, 12, arenaH - 12);
   ctx.restore();
 
-  // Crisp 3px inner arena frame with corner brackets.
+  // Crisp inner arena frame (+ dark ink outer hairline on furnace for bezel contrast).
+  if (isFurnace) {
+    ctx.strokeStyle = '#14161F';
+    ctx.lineWidth = 6;
+    ctx.strokeRect(bounds.left, bounds.top, arenaW, arenaH);
+  }
   ctx.strokeStyle = isFurnace ? '#FFB703' : '#14161F';
   ctx.lineWidth = 3;
   ctx.strokeRect(bounds.left, bounds.top, arenaW, arenaH);
 
-  drawCornerRivets(ctx, bounds, isFurnace ? '#FFB703' : '#14161F');
+  drawCornerRivets(ctx, bounds);
   ctx.restore();
 }
 
@@ -305,27 +302,100 @@ export function renderNearestThreatPointer(ctx, state) {
   ctx.restore();
 }
 
+function drawFloorFlagstones(ctx, bounds, gridSize, isFurnace, gridColor) {
+  const cols = Math.ceil((bounds.right - bounds.left) / gridSize);
+  const rows = Math.ceil((bounds.bottom - bounds.top) / gridSize);
+
+  ctx.fillStyle = isFurnace ? 'rgba(13, 18, 36, 0.35)' : '#F1E8D6';
+  for (let row = 0; row < rows; row += 1) {
+    for (let col = 0; col < cols; col += 1) {
+      if ((row + col) % 2 === 1) {
+        ctx.fillRect(
+          bounds.left + col * gridSize,
+          bounds.top + row * gridSize,
+          gridSize,
+          gridSize
+        );
+      }
+    }
+  }
+
+  ctx.strokeStyle = isFurnace ? gridColor : '#E3D6BE';
+  ctx.lineWidth = 1.5;
+  for (let x = bounds.left + gridSize; x < bounds.right; x += gridSize) {
+    ctx.beginPath();
+    ctx.moveTo(x, bounds.top);
+    ctx.lineTo(x, bounds.bottom);
+    ctx.stroke();
+  }
+  for (let y = bounds.top + gridSize; y < bounds.bottom; y += gridSize) {
+    ctx.beginPath();
+    ctx.moveTo(bounds.left, y);
+    ctx.lineTo(bounds.right, y);
+    ctx.stroke();
+  }
+}
+
 function drawIvoryCompassInlay(ctx, cx, cy) {
   ctx.save();
-  ctx.strokeStyle = 'rgba(180, 145, 78, 0.28)';
+  ctx.strokeStyle = 'rgba(168, 128, 58, 0.28)';
+  ctx.fillStyle = 'rgba(168, 128, 58, 0.10)';
   ctx.lineWidth = 2;
+
+  // Faint concentric acoustic chime rings.
   ctx.beginPath();
-  ctx.arc(cx, cy, 185, 0, Math.PI * 2);
+  ctx.arc(cx, cy, 208, 0, Math.PI * 2);
+  ctx.stroke();
+
+  ctx.beginPath();
+  ctx.arc(cx, cy, 152, 0, Math.PI * 2);
   ctx.stroke();
 
   ctx.setLineDash([8, 10]);
   ctx.beginPath();
-  ctx.arc(cx, cy, 118, 0, Math.PI * 2);
+  ctx.arc(cx, cy, 104, 0, Math.PI * 2);
   ctx.stroke();
   ctx.setLineDash([]);
 
-  for (let i = 0; i < 4; i += 1) {
-    const a = (i * Math.PI) / 2;
+  // Cardinal and intercardinal compass ticks.
+  for (let i = 0; i < 8; i += 1) {
+    const a = (i * Math.PI) / 4;
+    const inner = i % 2 === 0 ? 136 : 146;
+    const outer = i % 2 === 0 ? 222 : 168;
     ctx.beginPath();
-    ctx.moveTo(cx + Math.cos(a) * 155, cy + Math.sin(a) * 155);
-    ctx.lineTo(cx + Math.cos(a) * 208, cy + Math.sin(a) * 208);
+    ctx.moveTo(cx + Math.cos(a) * inner, cy + Math.sin(a) * inner);
+    ctx.lineTo(cx + Math.cos(a) * outer, cy + Math.sin(a) * outer);
     ctx.stroke();
   }
+
+  // Etched central bronze bell foundry emblem.
+  ctx.beginPath();
+  ctx.arc(cx, cy, 56, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+
+  ctx.beginPath();
+  ctx.moveTo(cx - 17, cy - 22);
+  ctx.quadraticCurveTo(cx, cy - 34, cx + 17, cy - 22);
+  ctx.lineTo(cx + 27, cy + 12);
+  ctx.lineTo(cx + 35, cy + 23);
+  ctx.lineTo(cx - 35, cy + 23);
+  ctx.lineTo(cx - 27, cy + 12);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+
+  ctx.beginPath();
+  ctx.moveTo(cx - 23, cy + 4);
+  ctx.lineTo(cx + 23, cy + 4);
+  ctx.moveTo(cx - 29, cy + 14);
+  ctx.lineTo(cx + 29, cy + 14);
+  ctx.stroke();
+
+  ctx.beginPath();
+  ctx.arc(cx, cy + 29, 7, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
   ctx.restore();
 }
 
@@ -348,16 +418,31 @@ function drawFurnaceConduits(ctx, bounds, cx, cy, elapsed) {
     ctx.stroke();
   }
 
+  // Concentric octagonal kiln grate rings.
+  for (const [rad, lw] of [[210, 3], [148, 2.5], [88, 2]]) {
+    ctx.lineWidth = lw;
+    ctx.beginPath();
+    for (let i = 0; i < 8; i += 1) {
+      const a = Math.PI / 8 + (i * Math.PI) / 4;
+      const px = cx + Math.cos(a) * rad;
+      const py = cy + Math.sin(a) * rad;
+      if (i === 0) ctx.moveTo(px, py);
+      else ctx.lineTo(px, py);
+    }
+    ctx.closePath();
+    ctx.stroke();
+  }
+
+  ctx.lineWidth = 2;
   ctx.beginPath();
   ctx.arc(cx, cy, 175, 0, Math.PI * 2);
   ctx.stroke();
   ctx.restore();
 }
 
-function drawCornerRivets(ctx, bounds, color) {
+function drawCornerRivets(ctx, bounds) {
   ctx.save();
-  ctx.fillStyle = color;
-  const pad = 10;
+  const pad = 12;
   const pts = [
     [bounds.left + pad, bounds.top + pad],
     [bounds.right - pad, bounds.top + pad],
@@ -365,8 +450,24 @@ function drawCornerRivets(ctx, bounds, color) {
     [bounds.left + pad, bounds.bottom - pad],
   ];
   for (const [x, y] of pts) {
+    // Double-ringed brass corner medallion with ink outline and rivet bolt.
+    ctx.fillStyle = '#D9A73B';
+    ctx.strokeStyle = '#14161F';
+    ctx.lineWidth = 2.2;
     ctx.beginPath();
-    ctx.arc(x, y, 3.2, 0, Math.PI * 2);
+    ctx.arc(x, y, 8.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.strokeStyle = '#14161F';
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.arc(x, y, 5.2, 0, Math.PI * 2);
+    ctx.stroke();
+
+    ctx.fillStyle = '#14161F';
+    ctx.beginPath();
+    ctx.arc(x, y, 2.1, 0, Math.PI * 2);
     ctx.fill();
   }
   ctx.restore();

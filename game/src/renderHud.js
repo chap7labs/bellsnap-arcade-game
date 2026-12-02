@@ -2,15 +2,14 @@
 import { ARENA_CONFIG, BIOME_PALETTES, COMBAT_TUNING } from './config.js';
 
 export function renderTopArcadeMarquee(ctx, state) {
-  const palette = BIOME_PALETTES[state.biome] || BIOME_PALETTES.ivory;
   const isFurnace = state.biome === 'furnace';
   const h = ARENA_CONFIG.marqueeHeight;
 
   ctx.save();
-  ctx.fillStyle = palette.marquee;
+  ctx.fillStyle = '#FDF8EC';
   ctx.fillRect(0, 0, ARENA_CONFIG.width, h);
 
-  ctx.strokeStyle = isFurnace ? '#FFB703' : '#14161F';
+  ctx.strokeStyle = '#14161F';
   ctx.lineWidth = 2.5;
   ctx.beginPath();
   ctx.moveTo(0, h);
@@ -20,11 +19,11 @@ export function renderTopArcadeMarquee(ctx, state) {
   // Left: SCORE, HI, and Chain / Overdrive badge with decay bar.
   ctx.textBaseline = 'middle';
   ctx.textAlign = 'left';
-  ctx.fillStyle = palette.ink;
+  ctx.fillStyle = '#14161F';
   ctx.font = '900 22px system-ui, sans-serif';
   ctx.fillText(`SCORE ${formatPaddedScore(state.score)}`, 22, 27);
 
-  ctx.fillStyle = palette.muted;
+  ctx.fillStyle = '#5D564C';
   ctx.font = '800 17px system-ui, sans-serif';
   ctx.fillText(`HI ${formatPaddedScore(state.highScore)}`, 214, 28);
 
@@ -34,14 +33,14 @@ export function renderTopArcadeMarquee(ctx, state) {
   const badgeW = 152;
   const badgeH = 34;
 
-  ctx.fillStyle = isOverdrive ? '#FFB703' : state.chain > 1 ? '#FFE082' : isFurnace ? '#1E2742' : '#EFE6D2';
+  ctx.fillStyle = isOverdrive ? '#FFB703' : state.chain > 1 ? '#FFE082' : '#EFE6D2';
   ctx.strokeStyle = '#14161F';
   ctx.lineWidth = 2.5;
   drawRoundedRect(ctx, badgeX, badgeY, badgeW, badgeH, 6);
   ctx.fill();
   ctx.stroke();
 
-  ctx.fillStyle = isOverdrive || state.chain > 1 ? '#14161F' : palette.ink;
+  ctx.fillStyle = '#14161F';
   ctx.font = '900 15px system-ui, sans-serif';
   ctx.textAlign = 'center';
   ctx.fillText(
@@ -63,14 +62,14 @@ export function renderTopArcadeMarquee(ctx, state) {
   }
 
   // Center: crisp Stage Pill.
-  const biomeTitle = isFurnace ? 'FURNACE CORE' : 'IVORY KILN';
+  const biomeTitle = isFurnace ? 'FURNACE CORE' : BIOME_PALETTES.ivory.label;
   const stageText = `WAVE ${String(state.wave).padStart(2, '0')} · ${biomeTitle}`;
-  const pillW = 266;
+  const pillW = 272;
   const pillH = 34;
   const pillX = (ARENA_CONFIG.width - pillW) * 0.5;
   const pillY = 10;
 
-  ctx.fillStyle = isFurnace ? '#19223B' : '#14161F';
+  ctx.fillStyle = '#14161F';
   ctx.strokeStyle = isFurnace ? '#FFB703' : '#14161F';
   ctx.lineWidth = 2.5;
   drawRoundedRect(ctx, pillX, pillY, pillW, pillH, 17);
@@ -87,21 +86,21 @@ export function renderTopArcadeMarquee(ctx, state) {
     const hx = 974 + i * 34;
     const hy = 27;
     const filled = i < state.lives;
-    drawHeartGlyph(ctx, hx, hy, 12, filled, isFurnace);
+    drawHeartGlyph(ctx, hx, hy, 12, filled);
   }
 
   const credX = 1084;
   const credY = 10;
   const credW = 172;
   const credH = 34;
-  ctx.fillStyle = isFurnace ? '#1E2742' : '#EFE6D2';
-  ctx.strokeStyle = isFurnace ? '#FFB703' : '#14161F';
+  ctx.fillStyle = '#EFE6D2';
+  ctx.strokeStyle = '#14161F';
   ctx.lineWidth = 2.5;
   drawRoundedRect(ctx, credX, credY, credW, credH, 6);
   ctx.fill();
   ctx.stroke();
 
-  ctx.fillStyle = palette.ink;
+  ctx.fillStyle = '#14161F';
   ctx.font = '900 16px system-ui, sans-serif';
   ctx.fillText(`CREDITS ${String(state.credits).padStart(2, '0')}`, credX + credW * 0.5, credY + 18);
 
@@ -174,9 +173,7 @@ export function renderBossHealthStrip(ctx, state) {
 }
 
 export function renderBottomAbilityBar(ctx, state, audioMuted = false) {
-  const palette = BIOME_PALETTES[state.biome] || BIOME_PALETTES.ivory;
-  const isFurnace = state.biome === 'furnace';
-  const barW = 620;
+  const barW = 676;
   const barH = 44;
   const barX = (ARENA_CONFIG.width - barW) * 0.5;
   const barY = 664;
@@ -185,8 +182,8 @@ export function renderBottomAbilityBar(ctx, state, audioMuted = false) {
   const dashRatio = clamp(1 - state.player.dashCooldown / COMBAT_TUNING.dashCooldown, 0, 1);
 
   ctx.save();
-  ctx.fillStyle = palette.hotbar;
-  ctx.strokeStyle = isFurnace ? '#FFB703' : '#14161F';
+  ctx.fillStyle = '#EFE6D2';
+  ctx.strokeStyle = '#14161F';
   ctx.lineWidth = 2.5;
   drawRoundedRect(ctx, barX, barY, barW, barH, 8);
   ctx.fill();
@@ -195,41 +192,38 @@ export function renderBottomAbilityBar(ctx, state, audioMuted = false) {
   drawAbilityCell(ctx, {
     x: barX + 8,
     y: barY + 6,
-    w: 196,
+    w: 224,
     h: 32,
-    label: '[SPACE/LMB] SNAP-REEL',
+    label: '[SPACE / LMB] SNAP-REEL',
     ratio: snapRatio,
     accent: '#FFB703',
     readyText: 'READY',
-    isFurnace,
   });
 
   drawAbilityCell(ctx, {
-    x: barX + 212,
+    x: barX + 240,
     y: barY + 6,
-    w: 204,
+    w: 232,
     h: 32,
-    label: '[SHIFT/RMB] GRAZE-DASH',
+    label: '[SHIFT / RMB] GRAZE-DASH',
     ratio: dashRatio,
     accent: '#1D6BFF',
     readyText: 'READY',
-    isFurnace,
   });
 
   drawAbilityCell(ctx, {
-    x: barX + 424,
+    x: barX + 480,
     y: barY + 6,
     w: 88,
     h: 32,
     label: '[R] RETRY',
     ratio: 1,
-    accent: isFurnace ? '#2A3554' : '#E2D6BE',
+    accent: '#E2D6BE',
     readyText: '',
-    isFurnace,
   });
 
   drawAbilityCell(ctx, {
-    x: barX + 520,
+    x: barX + 576,
     y: barY + 6,
     w: 92,
     h: 32,
@@ -237,7 +231,6 @@ export function renderBottomAbilityBar(ctx, state, audioMuted = false) {
     ratio: 1,
     accent: audioMuted ? '#F02835' : '#1D6BFF',
     readyText: '',
-    isFurnace,
   });
 
   ctx.restore();
@@ -261,23 +254,88 @@ export function renderComicCallouts(ctx, state) {
       continue;
     }
 
-    ctx.rotate(-0.055);
-    ctx.font = '900 20px system-ui, sans-serif';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-
-    // Hard offset comic shadow.
-    ctx.fillStyle = '#14161F';
-    ctx.fillText(callout.text, 2.5, 2.5);
-
-    ctx.lineWidth = 5;
-    ctx.strokeStyle = '#14161F';
-    ctx.strokeText(callout.text, 0, 0);
-
-    ctx.fillStyle = callout.color || '#FFB703';
-    ctx.fillText(callout.text, 0, 0);
+    drawStandardCallout(ctx, callout);
     ctx.restore();
   }
+}
+
+function drawStandardCallout(ctx, callout) {
+  ctx.rotate(-0.055);
+  ctx.textBaseline = 'middle';
+
+  const text = String(callout.text || '');
+  const multMatch = text.match(/^(.*?)\s*\b(x[2-8])\b\s*(.*)$/);
+  const color = callout.color || '#FFB703';
+
+  if (!multMatch) {
+    ctx.font = '900 20px system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    drawOutlinedCalloutSpan(ctx, text, 0, 0, color);
+    return;
+  }
+
+  const before = multMatch[1].trim();
+  const token = multMatch[2];
+  const after = multMatch[3].trim();
+
+  ctx.font = '900 20px system-ui, sans-serif';
+  const wBefore = before ? ctx.measureText(before).width : 0;
+  const wAfter = after ? ctx.measureText(after).width : 0;
+
+  ctx.font = '900 16px system-ui, sans-serif';
+  const pillW = Math.max(38, Math.ceil(ctx.measureText(token).width + 18));
+  const pillH = 26;
+  const gap = 12;
+
+  const totalW =
+    wBefore + (before ? gap : 0) + pillW + (after ? gap : 0) + wAfter;
+  let cursorX = -totalW * 0.5;
+
+  ctx.textAlign = 'left';
+  if (before) {
+    ctx.font = '900 20px system-ui, sans-serif';
+    drawOutlinedCalloutSpan(ctx, before, cursorX, 0, color);
+    cursorX += wBefore + gap;
+  }
+
+  drawMultiplierPill(ctx, cursorX, -pillH * 0.5, pillW, pillH, token);
+  cursorX += pillW + gap;
+
+  if (after) {
+    ctx.font = '900 20px system-ui, sans-serif';
+    drawOutlinedCalloutSpan(ctx, after, cursorX, 0, color);
+  }
+}
+
+function drawOutlinedCalloutSpan(ctx, text, x, y, color) {
+  ctx.fillStyle = '#14161F';
+  ctx.fillText(text, x + 2.5, y + 2.5);
+  ctx.lineWidth = 5;
+  ctx.strokeStyle = '#14161F';
+  ctx.strokeText(text, x, y);
+  ctx.fillStyle = color;
+  ctx.fillText(text, x, y);
+}
+
+function drawMultiplierPill(ctx, x, y, w, h, token) {
+  ctx.save();
+  ctx.fillStyle = '#14161F';
+  drawRoundedRect(ctx, x + 2.5, y + 2.5, w, h, 7);
+  ctx.fill();
+
+  ctx.fillStyle = '#FFB703';
+  ctx.strokeStyle = '#14161F';
+  ctx.lineWidth = 2.5;
+  drawRoundedRect(ctx, x, y, w, h, 7);
+  ctx.fill();
+  ctx.stroke();
+
+  ctx.fillStyle = '#14161F';
+  ctx.font = '900 16px system-ui, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(token, x + w * 0.5, y + h * 0.5 + 0.5);
+  ctx.restore();
 }
 
 function drawSpeechBubble(ctx, text, tailDir) {
@@ -329,11 +387,11 @@ function drawSpeechBubble(ctx, text, tailDir) {
 }
 
 function drawAbilityCell(ctx, cfg) {
-  const { x, y, w, h, label, ratio, accent, readyText, isFurnace } = cfg;
+  const { x, y, w, h, label, ratio, accent, readyText } = cfg;
   const ready = ratio >= 0.999;
 
   ctx.save();
-  ctx.fillStyle = isFurnace ? '#141A2E' : '#FDF8EC';
+  ctx.fillStyle = '#FDF8EC';
   ctx.strokeStyle = '#14161F';
   ctx.lineWidth = 1.8;
   drawRoundedRect(ctx, x, y, w, h, 5);
@@ -345,8 +403,8 @@ function drawAbilityCell(ctx, cfg) {
     ctx.fillRect(x + 4, y + h - 6, (w - 8) * ratio, 3.5);
   }
 
-  ctx.fillStyle = isFurnace ? '#FDF8EC' : '#14161F';
-  ctx.font = '800 11px system-ui, sans-serif';
+  ctx.fillStyle = '#14161F';
+  ctx.font = '800 12px system-ui, sans-serif';
   ctx.textAlign = readyText ? 'left' : 'center';
   ctx.textBaseline = 'middle';
   ctx.fillText(label, readyText ? x + 8 : x + w * 0.5, y + (readyText ? 13 : 16));
@@ -360,7 +418,7 @@ function drawAbilityCell(ctx, cfg) {
   ctx.restore();
 }
 
-function drawHeartGlyph(ctx, cx, cy, size, filled, isFurnace) {
+function drawHeartGlyph(ctx, cx, cy, size, filled) {
   ctx.save();
   ctx.translate(cx, cy);
   ctx.beginPath();
@@ -369,14 +427,9 @@ function drawHeartGlyph(ctx, cx, cy, size, filled, isFurnace) {
   ctx.bezierCurveTo(size * 1.05, -size * 0.85, size * 1.15, size * 0.05, 0, size * 0.72);
   ctx.closePath();
 
-  if (filled) {
-    ctx.fillStyle = '#F02835';
-    ctx.fill();
-  } else {
-    ctx.fillStyle = isFurnace ? '#1E2742' : '#E6DBC6';
-    ctx.fill();
-  }
-  ctx.strokeStyle = isFurnace ? '#F5EEE0' : '#14161F';
+  ctx.fillStyle = filled ? '#F02835' : '#E6DBC6';
+  ctx.fill();
+  ctx.strokeStyle = '#14161F';
   ctx.lineWidth = 2.4;
   ctx.stroke();
   ctx.restore();

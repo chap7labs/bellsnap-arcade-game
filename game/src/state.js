@@ -58,7 +58,6 @@ export function createGameState(seed = 0x42454c4c) {
       cleaveCorridors: [],
     },
     fatalReport: null,
-    showcaseLabel: '',
   };
 }
 

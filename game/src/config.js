@@ -17,7 +17,7 @@ export const ARENA_CONFIG = {
 export const BIOME_PALETTES = {
   ivory: {
     id: 'ivory',
-    label: 'IVORY FOUNDRY',
+    label: 'IVORY COURT',
     floor: '#F5EEE0',
     grid: '#E6DBC6',
     marquee: '#FDF8EC',
@@ -33,8 +33,8 @@ export const BIOME_PALETTES = {
   furnace: {
     id: 'furnace',
     label: 'CLOCKWORK FURNACE',
-    floor: '#0C1122',
-    grid: '#18213D',
+    floor: '#161D36',
+    grid: '#222D50',
     marquee: '#090D1A',
     hotbar: '#0B1020',
     ink: '#F5EEE0',

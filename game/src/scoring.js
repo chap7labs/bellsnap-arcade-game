@@ -16,11 +16,11 @@ export function awardRiskChainHit(state, hitKind, x, y, callbacks = {}) {
       state,
       x,
       y - 26,
-      `POINT-BLANK SNAP x${state.chain}! +${formatPoints(points)}`,
+      `POINT-BLANK SNAP  x${state.chain}  +${formatPoints(points)}`,
       '#FFB703'
     );
   } else if (hitKind === 'snapReel') {
-    emitComicCallout(state, x, y - 22, `SNAP CLEAVE! +${formatPoints(points)}`, '#FFB703');
+    emitComicCallout(state, x, y - 22, `SNAP CLEAVE  +${formatPoints(points)}`, '#FFB703');
   } else {
     emitComicCallout(state, x, y - 18, `CLANG! +${formatPoints(points)}`, '#F5EEE0');
   }
@@ -57,9 +57,9 @@ export function awardNearMissGraze(state, source, x, y, callbacks = {}) {
   if (!wasOverdrive && state.chain >= COMBAT_TUNING.chainMax) {
     state.comboBannerTimer = 1.6;
     emitShockwaveRing(state, state.player.x, state.player.y, 96, '#FFB703');
-    emitComicCallout(state, state.player.x, state.player.y - 34, 'OVERDRIVE x8!', '#FFB703');
+    emitComicCallout(state, state.player.x, state.player.y - 34, 'OVERDRIVE  x8', '#FFB703');
   } else {
-    emitComicCallout(state, x, y - 20, `GRAZE +${formatPoints(points)}!`, grazeColor);
+    emitComicCallout(state, x, y - 20, `GRAZE  +${formatPoints(points)}`, grazeColor);
   }
 
   if (callbacks.onGraze) {

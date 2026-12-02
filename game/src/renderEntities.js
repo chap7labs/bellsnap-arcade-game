@@ -18,10 +18,12 @@ export function renderTetherAndBell(ctx, state) {
   }
   drawArticulatedChain(ctx, player.x, player.y, bell.x, bell.y, state.chain >= 8);
 
-  // 3. Ribbed Brass Bell with bright gold radial halo + Overdrive aura.
+  // 3. Ribbed Brass Bell with 2.5D tabletop ground shadow, gold radial halo, and Overdrive aura.
   const isOverdrive = state.chain >= 8 || bell.cleaveActiveTimer > 0;
   const bellAngle = Math.atan2(bell.y - player.y, bell.x - player.x) + Math.PI * 0.5;
   const r = (bell.radius || COMBAT_TUNING.bellRadius) * SPRITE_SCALE;
+
+  drawGroundShadow(ctx, bell.x, bell.y, r * 1.06, r * 0.62);
 
   ctx.save();
   ctx.translate(bell.x, bell.y);
@@ -96,6 +98,8 @@ export function renderStrikerSprite(ctx, state) {
     ctx.stroke();
     ctx.restore();
   }
+
+  drawGroundShadow(ctx, player.x, player.y, r * 1.08, r * 0.62);
 
   ctx.save();
   ctx.translate(player.x, player.y);
@@ -198,6 +202,7 @@ export function renderEnemySprites(ctx, state) {
   for (const enemy of state.enemies) {
     ctx.save();
     ctx.translate(enemy.x, enemy.y);
+    drawGroundShadow(ctx, 0, 0, enemy.radius * SPRITE_SCALE * 1.05, enemy.radius * SPRITE_SCALE * 0.62);
     drawSingleEnemy(ctx, enemy);
     if (enemy.hp < enemy.maxHp) {
       drawMiniHpPips(ctx, 0, enemy.radius * SPRITE_SCALE + 10, enemy.hp, enemy.maxHp);
@@ -216,40 +221,91 @@ export function renderClockworkKiln(ctx, state) {
 
   ctx.save();
   ctx.translate(boss.x, boss.y);
-  drawInkStampedShape(ctx, (c, ox, oy, rad) => drawPolygonPath(c, ox, oy, rad, 8, Math.PI / 8), r + 8, flash ? '#FFE082' : '#A81420', 3.5);
+  drawGroundShadow(ctx, 0, 0, plateR + 12, (plateR + 12) * 0.56);
 
-  // 4 rotating notched brass armor plates.
+  // Toothed outer crimson-and-brass furnace gear ring.
+  ctx.save();
+  ctx.rotate(-boss.plateAngle * 0.5);
+  drawInkStampedShape(
+    ctx,
+    (c, ox, oy, rad) => drawGearRingPath(c, ox, oy, rad, rad - 8, 12),
+    r + 14,
+    flash ? '#FFE082' : '#A81420',
+    3.6
+  );
+
+  // Radial ember vents around the gear ring.
+  for (let i = 0; i < 8; i += 1) {
+    const va = (i * Math.PI) / 4;
+    ctx.save();
+    ctx.rotate(va);
+    ctx.fillStyle = boss.phase === 2 ? '#FFE082' : '#FFB703';
+    ctx.strokeStyle = '#14161F';
+    ctx.lineWidth = 2;
+    ctx.fillRect(r - 7, -3.5, 11, 7);
+    ctx.strokeRect(r - 7, -3.5, 11, 7);
+    ctx.restore();
+  }
+  ctx.restore();
+
+  // 4 rotating mechanical clamp arms holding notched brass armor plates.
   for (let i = 0; i < 4; i += 1) {
     const a = boss.plateAngle + (i * Math.PI) / 2;
     ctx.save();
     ctx.rotate(a);
+
+    // Mechanical clamp arm strut.
+    ctx.fillStyle = '#F02835';
+    ctx.strokeStyle = '#14161F';
+    ctx.lineWidth = 2.6;
+    ctx.fillRect(r * 0.55, -7, plateR - r * 0.55 - 8, 14);
+    ctx.strokeRect(r * 0.55, -7, plateR - r * 0.55 - 8, 14);
+
+    // Clamp jaw pincers gripping the brass armor plate.
     ctx.fillStyle = '#14161F';
-    ctx.fillRect(plateR - 13 + 3, -15 + 3, 18, 30);
+    ctx.fillRect(plateR - 13 + 3, -16 + 3, 20, 32);
 
     ctx.fillStyle = flash ? '#FFFFFF' : '#FFB703';
     ctx.strokeStyle = '#14161F';
-    ctx.lineWidth = 3;
-    ctx.fillRect(plateR - 13, -15, 18, 30);
-    ctx.strokeRect(plateR - 13, -15, 18, 30);
+    ctx.lineWidth = 3.2;
+    ctx.fillRect(plateR - 13, -16, 20, 32);
+    ctx.strokeRect(plateR - 13, -16, 20, 32);
 
     ctx.fillStyle = '#FFE082';
-    ctx.fillRect(plateR - 10, -11, 5, 22);
+    ctx.fillRect(plateR - 10, -12, 6, 24);
+
+    ctx.fillStyle = '#14161F';
+    ctx.beginPath();
+    ctx.arc(plateR + 1, -10, 2.2, 0, Math.PI * 2);
+    ctx.arc(plateR + 1, 10, 2.2, 0, Math.PI * 2);
+    ctx.fill();
     ctx.restore();
   }
 
-  // Glowing crimson core.
+  // Pulsing incandescent furnace core.
   const pulse = 1 + Math.sin(state.elapsedTime * 8) * 0.08;
   ctx.fillStyle = boss.phase === 2 ? '#FF6B5B' : '#F02835';
   ctx.strokeStyle = '#14161F';
+  ctx.lineWidth = 3.4;
+  ctx.beginPath();
+  ctx.arc(0, 0, (r - 8) * pulse, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+
+  ctx.strokeStyle = '#FFB703';
   ctx.lineWidth = 3;
   ctx.beginPath();
-  ctx.arc(0, 0, (r - 10) * pulse, 0, Math.PI * 2);
-  ctx.fill();
+  ctx.arc(0, 0, (r - 15) * pulse, 0, Math.PI * 2);
   ctx.stroke();
 
   ctx.fillStyle = '#FFE082';
   ctx.beginPath();
-  ctx.arc(0, 0, 9, 0, Math.PI * 2);
+  ctx.arc(0, 0, 10.5 * pulse, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.fillStyle = '#FFFFFF';
+  ctx.beginPath();
+  ctx.arc(0, 0, 5.2, 0, Math.PI * 2);
   ctx.fill();
 
   ctx.restore();
@@ -296,57 +352,134 @@ function drawSingleEnemy(ctx, enemy) {
   const r = enemy.radius * SPRITE_SCALE;
   const flash = enemy.hitFlashTimer > 0;
 
-  if (enemy.type === 'skitter' || enemy.type === 'lancer') {
-    const drawShape = enemy.type === 'skitter' ? drawSkitterPath : drawLancerPath;
-    ctx.rotate(enemy.type === 'lancer' && enemy.telegraphTimer > 0 ? enemy.railAngle : enemy.facingAngle);
-    drawInkStampedShape(ctx, drawShape, r, flash ? '#FFE082' : '#F02835', 3.5);
-    ctx.fillStyle = enemy.type === 'lancer' && enemy.telegraphTimer <= 0 ? '#FF6B5B' : '#FFE082';
+  if (enemy.type === 'skitter') {
+    ctx.rotate(enemy.facingAngle);
+    drawInkStampedShape(ctx, drawSkitterPath, r, flash ? '#FFE082' : '#F02835', 3.5);
+
+    // Toothed brass inner collar + bright center pin rivet.
+    drawGearCollar(ctx, 0, 0, r * 0.44, 6, '#FFB703');
+    ctx.fillStyle = '#FFE082';
+    ctx.strokeStyle = '#14161F';
+    ctx.lineWidth = 2;
     ctx.beginPath();
-    ctx.arc(enemy.type === 'skitter' ? 3.8 : -2.5, 0, enemy.type === 'skitter' ? 4.8 : 6.2, 0, Math.PI * 2);
+    ctx.arc(0, 0, 4.2, 0, Math.PI * 2);
     ctx.fill();
+    ctx.stroke();
+    return;
+  }
+
+  if (enemy.type === 'lancer') {
+    const charging = enemy.telegraphTimer > 0;
+    ctx.rotate(charging ? enemy.railAngle : enemy.facingAngle);
+    drawInkStampedShape(ctx, drawLancerPath, r, flash ? '#FFE082' : '#F02835', 3.5);
+
+    // Brass central spine.
+    ctx.fillStyle = '#FFB703';
+    ctx.strokeStyle = '#14161F';
+    ctx.lineWidth = 2;
+    drawPolyPoints(ctx, 0, 0, [[r * 0.42, 0], [0, -4.5], [-r * 0.56, 0], [0, 4.5]]);
+    ctx.fill();
+    ctx.stroke();
+
+    // Glowing charge tips on split forward prongs.
+    const tipColor = charging ? '#FFFFFF' : '#FFE082';
+    for (const py of [-r * 0.31, r * 0.31]) {
+      ctx.fillStyle = tipColor;
+      ctx.strokeStyle = '#14161F';
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.arc(r * 1.14, py, charging ? 3.8 : 2.9, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+    }
     return;
   }
 
   if (enemy.type === 'mortar') {
-    drawInkStampedShape(ctx, (c, ox, oy, rad) => drawPolygonPath(c, ox, oy, rad, 6, 0), r, flash ? '#FFE082' : '#A81420', 3.6);
+    // Heavy octagonal armored kiln-turret + beveled ribs + 4 notched brass ember vents.
+    drawInkStampedShape(ctx, (c, ox, oy, rad) => drawPolygonPath(c, ox, oy, rad, 8, Math.PI / 8), r, flash ? '#FFE082' : '#A81420', 3.6);
+
+    for (let i = 0; i < 4; i += 1) {
+      ctx.save();
+      ctx.rotate(Math.PI / 4 + (i * Math.PI) / 2);
+      ctx.fillStyle = '#FFB703';
+      ctx.strokeStyle = '#14161F';
+      ctx.lineWidth = 2;
+      ctx.fillRect(r * 0.52, -4, r * 0.34, 8);
+      ctx.strokeRect(r * 0.52, -4, r * 0.34, 8);
+      ctx.restore();
+
+      ctx.save();
+      ctx.rotate((i * Math.PI) / 2);
+      ctx.fillStyle = '#F02835';
+      ctx.strokeStyle = '#14161F';
+      ctx.lineWidth = 2;
+      ctx.fillRect(r * 0.44, -3.5, r * 0.38, 7);
+      ctx.strokeRect(r * 0.44, -3.5, r * 0.38, 7);
+      ctx.restore();
+    }
+
+    // Glowing concentric inner mortar core.
     ctx.fillStyle = '#FFB703';
     ctx.strokeStyle = '#14161F';
     ctx.lineWidth = 2.6;
     ctx.beginPath();
-    ctx.arc(0, 0, r * 0.56, 0, Math.PI * 2);
+    ctx.arc(0, 0, r * 0.48, 0, Math.PI * 2);
     ctx.fill();
     ctx.stroke();
+
     ctx.fillStyle = '#F02835';
     ctx.beginPath();
-    ctx.arc(0, 0, r * 0.28, 0, Math.PI * 2);
+    ctx.arc(0, 0, r * 0.30, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = '#FFE082';
+    ctx.beginPath();
+    ctx.arc(0, 0, r * 0.14, 0, Math.PI * 2);
     ctx.fill();
     return;
   }
 
-  // Mirror Ward: bright crimson rear core + cobalt-iron front shield arc.
+  // Mirror Ward: crescent cobalt-armored shield-beetle guarding segmented vermilion rear core.
   ctx.rotate(enemy.facingAngle);
-  ctx.fillStyle = '#14161F';
-  ctx.beginPath();
-  ctx.arc(3.5, 3.5, r - 2, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.fillStyle = flash ? '#FFE082' : '#F02835';
+  drawInkStampedShape(ctx, drawWardBodyPath, r, flash ? '#FFE082' : '#F02835', 3.6);
+
+  // Segmented rear core glow ribs.
   ctx.strokeStyle = '#14161F';
-  ctx.lineWidth = 3.6;
+  ctx.lineWidth = 2;
   ctx.beginPath();
-  ctx.arc(0, 0, r - 2, 0, Math.PI * 2);
-  ctx.fill();
+  ctx.moveTo(-r * 0.25, -r * 0.56);
+  ctx.lineTo(-r * 0.25, r * 0.56);
   ctx.stroke();
+
   ctx.fillStyle = '#FF6B5B';
   ctx.beginPath();
-  ctx.arc(-6, 0, 6.8, 0, Math.PI * 2);
+  ctx.arc(-r * 0.42, 0, 5.8, 0, Math.PI * 2);
   ctx.fill();
 
-  for (const [col, lw] of [['#14161F', 11.5], [enemy.shieldFlashTimer > 0 ? '#FFFFFF' : '#1D6BFF', 6.5]]) {
+  // Crescent cobalt-armored front shield prow with specular arc + brass rivets.
+  for (const [col, lw] of [['#14161F', 12.5], [enemy.shieldFlashTimer > 0 ? '#FFFFFF' : '#1D6BFF', 7]]) {
     ctx.strokeStyle = col;
     ctx.lineWidth = lw;
     ctx.lineCap = 'round';
     ctx.beginPath();
     ctx.arc(0, 0, r + 2.5, -Math.PI * 0.48, Math.PI * 0.48);
+    ctx.stroke();
+  }
+
+  ctx.strokeStyle = '#93C5FD';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.arc(0, 0, r + 4, -Math.PI * 0.34, Math.PI * 0.26);
+  ctx.stroke();
+
+  for (const ang of [-0.92, 0, 0.92]) {
+    ctx.fillStyle = '#FFB703';
+    ctx.strokeStyle = '#14161F';
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.arc(Math.cos(ang) * (r + 2.5), Math.sin(ang) * (r + 2.5), 2.5, 0, Math.PI * 2);
+    ctx.fill();
     ctx.stroke();
   }
 }
@@ -464,12 +597,80 @@ function drawScarfPath(ctx, ox, oy, r) {
   drawPolyPoints(ctx, ox, oy, [[0, -5], [-r * 1.4, -9], [-r * 0.95, 0], [-r * 1.4, 9], [0, 5]]);
 }
 
+function drawGroundShadow(ctx, x, y, rx, ry) {
+  ctx.save();
+  ctx.fillStyle = 'rgba(20, 22, 31, 0.22)';
+  ctx.beginPath();
+  ctx.ellipse(x + 5, y + 11, rx, ry, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+}
+
+function drawGearCollar(ctx, ox, oy, r, teeth, fillColor) {
+  ctx.fillStyle = fillColor;
+  ctx.strokeStyle = '#14161F';
+  ctx.lineWidth = 2;
+  drawGearRingPath(ctx, ox, oy, r + 2.5, r - 1.5, teeth);
+  ctx.fill();
+  ctx.stroke();
+}
+
+function drawGearRingPath(ctx, ox, oy, outerR, innerR, teeth) {
+  const steps = teeth * 4;
+  ctx.beginPath();
+  for (let i = 0; i < steps; i += 1) {
+    const a = (i * Math.PI * 2) / steps;
+    const rad = i % 4 < 2 ? outerR : innerR;
+    const px = ox + Math.cos(a) * rad;
+    const py = oy + Math.sin(a) * rad;
+    if (i === 0) ctx.moveTo(px, py);
+    else ctx.lineTo(px, py);
+  }
+  ctx.closePath();
+}
+
 function drawSkitterPath(ctx, ox, oy, r) {
-  drawPolyPoints(ctx, ox, oy, [[r + 3, 0], [-2, -r], [-r * 0.75, -r * 0.45], [-r * 0.4, 0], [-r * 0.75, r * 0.45], [-2, r]]);
+  drawPolyPoints(ctx, ox, oy, [
+    [r + 5, 0],
+    [r * 0.25, -r * 0.42],
+    [r * 0.08, -r * 1.06],
+    [-r * 0.45, -r * 0.56],
+    [-r * 0.98, -r * 0.88],
+    [-r * 0.55, 0],
+    [-r * 0.98, r * 0.88],
+    [-r * 0.45, r * 0.56],
+    [r * 0.08, r * 1.06],
+    [r * 0.25, r * 0.42],
+  ]);
 }
 
 function drawLancerPath(ctx, ox, oy, r) {
-  drawPolyPoints(ctx, ox, oy, [[r + 6, 0], [-r * 0.2, -r * 0.85], [-r * 0.95, -r * 0.55], [-r * 0.5, 0], [-r * 0.95, r * 0.55], [-r * 0.2, r * 0.85]]);
+  drawPolyPoints(ctx, ox, oy, [
+    [r * 1.24, -r * 0.34],
+    [r * 0.16, -r * 0.62],
+    [-r * 0.92, -r * 0.94],
+    [-r * 0.54, -r * 0.24],
+    [-r * 0.88, 0],
+    [-r * 0.54, r * 0.24],
+    [-r * 0.92, r * 0.94],
+    [r * 0.16, r * 0.62],
+    [r * 1.24, r * 0.34],
+    [r * 0.45, 0],
+  ]);
+}
+
+function drawWardBodyPath(ctx, ox, oy, r) {
+  drawPolyPoints(ctx, ox, oy, [
+    [r * 0.72, -r * 0.58],
+    [-r * 0.18, -r * 0.84],
+    [-r * 1.08, -r * 0.94],
+    [-r * 0.74, -r * 0.32],
+    [-r * 0.96, 0],
+    [-r * 0.74, r * 0.32],
+    [-r * 1.08, r * 0.94],
+    [-r * 0.18, r * 0.84],
+    [r * 0.72, r * 0.58],
+  ]);
 }
 
 function drawPolyPoints(ctx, ox, oy, pts) {
