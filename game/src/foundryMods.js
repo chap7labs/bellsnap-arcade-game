@@ -1,15 +1,32 @@
-// Wave-clear Foundry Mod catalog, deterministic drafting, equipping, and stat aggregation.
+// Wave-clear Costed Foundry Tempers catalog, deterministic drafting, equipping, and stat aggregation.
+const temper = (id, tag, name, desc, stat, delta, costStat, costDelta, accent) => ({
+  id,
+  tag,
+  name,
+  desc,
+  stat,
+  delta,
+  costStat,
+  costDelta,
+  accent,
+});
+
 export const FOUNDRY_MODS = [
-  { id: 'echo_clapper', tag: 'ECHO', name: 'ECHO CLAPPER', desc: '+14px cleave width', stat: 'cleaveWidth', delta: 14, accent: '#FFB703' },
-  { id: 'volt_tether', tag: 'VOLT', name: 'VOLT TETHER', desc: '-0.08s snap cd', stat: 'snapCooldown', delta: -0.08, accent: '#1D6BFF' },
-  { id: 'resonant_dash', tag: 'DASH', name: 'RESONANT DASH', desc: '-0.18s dash cd', stat: 'dashCooldown', delta: -0.18, accent: '#1D6BFF' },
-  { id: 'heavy_bronze', tag: 'HEAVY', name: 'HEAVY BRONZE', desc: '+1 snap damage', stat: 'bellDamage', delta: 1, accent: '#F02835' },
-  { id: 'fever_chime', tag: 'FEVER', name: 'FEVER CHIME', desc: '+1.2s chain hold', stat: 'chainDecayDuration', delta: 1.2, accent: '#FFB703' },
-  { id: 'spark_ward', tag: 'WARD', name: 'SPARK WARD', desc: '+10px graze zone', stat: 'grazeRadius', delta: 10, accent: '#5CE1FF' },
-  { id: 'gold_magnet', tag: 'MAG', name: 'GOLD MAGNET', desc: '+64px shard pull', stat: 'shardMagnetRadius', delta: 64, accent: '#FFB703' },
-  { id: 'quick_reel', tag: 'REEL', name: 'QUICK REEL', desc: '+260 snap speed', stat: 'snapSpeed', delta: 260, accent: '#F02835' },
-  { id: 'bell_overclock', tag: 'SPIN', name: 'BELL OVERCLOCK', desc: '+25% whip torque', stat: 'angularBoost', delta: 0.25, accent: '#FFB703' },
+  temper('razor_clapper', 'RAZOR', 'RAZOR CLAPPER', '+60% SNAP / -18% ARC', 'bellDamage', 1, 'cleaveWidth', -8, '#F02835'),
+  temper('glass_bell', 'GLASS', 'GLASS BELL', 'BANK x3.0 / MAX 2 HP', 'maxCarry', 0.5, 'maxLives', -1, '#FFB703'),
+  temper('volt_coil', 'VOLT', 'VOLT COIL', '+2x GRAZE POT / FAST LOCK', 'grazePotMult', 1, 'lockSpeed', 0.15, '#1D6BFF'),
+  temper('echo_clapper', 'ECHO', 'ECHO CLAPPER', '+18px CLEAVE / +0.06s CD', 'cleaveWidth', 18, 'snapCooldown', 0.06, '#FFB703'),
+  temper('resonant_dash', 'DASH', 'RESONANT DASH', '-25% DASH CD / -10% POT', 'dashCooldown', -0.25, 'potMult', -0.1, '#5CE1FF'),
+  temper('heavy_bronze', 'HEAVY', 'HEAVY BRONZE', '+2 IMPACT / -8% SPEED', 'bellDamage', 2, 'playerSpeed', -30, '#D97706'),
+  temper('fever_chime', 'FEVER', 'FEVER CHIME', '+1.8s CHAIN / +12% FOE', 'chainDecayDuration', 1.8, 'enemySpeed', 0.12, '#F02835'),
+  temper('spark_ward', 'WARD', 'SPARK WARD', '+12px GRAZE / -6px SNAP', 'grazeRadius', 12, 'cleaveWidth', -6, '#10B981'),
+  temper('gold_magnet', 'MAG', 'GOLD MAGNET', '+80px PULL / -15% SHARD', 'shardMagnetRadius', 80, 'shardMult', -0.15, '#FFB703'),
+  temper('quick_reel', 'REEL', 'QUICK REEL', '+320 SNAP SPD / -6px ARC', 'snapSpeed', 320, 'cleaveWidth', -6, '#1D6BFF'),
+  temper('bell_overclock', 'SPIN', 'BELL OVERCLOCK', '+30% WHIP / +20% RECOIL', 'angularBoost', 0.3, 'recoil', 0.2, '#F02835'),
+  temper('furnace_pact', 'PACT', 'FURNACE PACT', '+40% HEART POT / +1 FOE', 'potMult', 0.4, 'extraEnemy', 1, '#FFB703'),
 ];
+
+export const FOUNDRY_TEMPERS = FOUNDRY_MODS;
 
 const MOD_MAP = new Map(FOUNDRY_MODS.map((m) => [m.id, m]));
 
@@ -31,8 +48,13 @@ export function applyFoundryMod(state, modId) {
   state.activeMods = state.activeMods || [];
   const existing = state.activeMods.find((e) => e.id === mod.id);
   if (existing) return existing;
-  const equipped = { id: mod.id, tag: mod.tag, name: mod.name, accent: mod.accent };
+  const equipped = { id: mod.id, tag: mod.tag, name: mod.name, desc: mod.desc, accent: mod.accent };
   state.activeMods.push(equipped);
+  if (mod.costStat === 'maxLives') {
+    state.maxLives = Math.max(1, (state.maxLives || 3) + mod.costDelta);
+    state.lives = Math.min(state.lives || 1, state.maxLives);
+  }
+  state.temperToast = { tag: mod.tag, name: mod.name, desc: mod.desc, timer: 2.6 };
   return equipped;
 }
 
@@ -40,7 +62,9 @@ export function getModBonus(state, stat) {
   let total = 0;
   for (const entry of state?.activeMods || []) {
     const def = MOD_MAP.get(entry.id);
-    if (def && def.stat === stat) total += def.delta;
+    if (!def) continue;
+    if (def.stat === stat) total += def.delta;
+    if (def.costStat === stat) total += def.costDelta;
   }
   return total;
 }

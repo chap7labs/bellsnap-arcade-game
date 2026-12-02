@@ -1,10 +1,11 @@
 // Striker 8-way movement, 0.18s i-frame Graze-Dash, nearest-threat tracking, and damage handling.
-import { ARENA_CONFIG, COMBAT_TUNING } from './config.js';
+import { COMBAT_TUNING, clampToBounds } from './config.js';
 import { recordFatalHitReason } from './deathDiagnostics.js';
 import { getModBonus } from './foundryMods.js';
+import { bankCornerBellPot, spillUnbankedPot } from './scoring.js';
 import { emitComicCallout, emitImpactBurst, emitShockwaveRing } from './vfx.js';
 
-export function stepPlayerMovement(state, input, dt) {
+export function stepPlayerMovement(state, input, dt, callbacks = {}) {
   const { player } = state;
   player.dashCooldown = Math.max(0, player.dashCooldown - dt);
   player.invulnTimer = Math.max(0, player.invulnTimer - dt);
@@ -32,20 +33,22 @@ export function stepPlayerMovement(state, input, dt) {
       state.lastDashEndedAt = state.elapsedTime;
     }
   } else {
-    player.vx = input.moveX * COMBAT_TUNING.playerSpeed;
-    player.vy = input.moveY * COMBAT_TUNING.playerSpeed;
+    const moveSpeed = Math.max(220, COMBAT_TUNING.playerSpeed + getModBonus(state, 'playerSpeed'));
+    player.vx = input.moveX * moveSpeed;
+    player.vy = input.moveY * moveSpeed;
   }
 
-  player.x = clamp(
-    player.x + player.vx * dt,
-    ARENA_CONFIG.bounds.left + player.radius,
-    ARENA_CONFIG.bounds.right - player.radius
-  );
-  player.y = clamp(
-    player.y + player.vy * dt,
-    ARENA_CONFIG.bounds.top + player.radius,
-    ARENA_CONFIG.bounds.bottom - player.radius
-  );
+  player.x += player.vx * dt;
+  player.y += player.vy * dt;
+  clampToBounds(player);
+
+  if (player.isDashing && (state.heldPot || 0) > 0) {
+    for (const cb of state.cornerBells || []) {
+      if (Math.hypot(cb.x - player.x, cb.y - player.y) <= player.radius + cb.radius + 8) {
+        bankCornerBellPot(state, cb, callbacks);
+      }
+    }
+  }
 
   for (let i = player.ghostTrail.length - 1; i >= 0; i -= 1) {
     player.ghostTrail[i].life -= dt;
@@ -129,6 +132,7 @@ export function applyPlayerDamage(state, sourceInfo, callbacks = {}) {
   state.chain = 1;
   state.chainTimer = 0;
   player.invulnTimer = COMBAT_TUNING.postHitInvuln;
+  spillUnbankedPot(state);
 
   const sx = sourceInfo && typeof sourceInfo.x === 'number' ? sourceInfo.x : player.x;
   const sy = sourceInfo && typeof sourceInfo.y === 'number' ? sourceInfo.y : player.y;
@@ -157,8 +161,4 @@ export function applyPlayerDamage(state, sourceInfo, callbacks = {}) {
     }
   }
   return true;
-}
-
-function clamp(value, min, max) {
-  return Math.max(min, Math.min(max, value));
 }

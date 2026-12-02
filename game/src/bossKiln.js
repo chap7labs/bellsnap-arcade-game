@@ -1,5 +1,5 @@
 // Wave 5/10/15 Multi-Boss Roster: Brass Pendulum, Clockwork Kiln, and Grand Carillon.
-import { ARENA_CONFIG, COMBAT_TUNING, RISK_SCORE_TABLE } from './config.js';
+import { ARENA_CONFIG, COMBAT_TUNING, RISK_SCORE_TABLE, clamp, getCourtForWave, pointToSegmentDist } from './config.js';
 import { unlockFeatById } from './feats.js';
 import { getModBonus } from './foundryMods.js';
 import { applyPlayerDamage } from './player.js';
@@ -64,12 +64,22 @@ export function stepKilnBossPhase(state, dt, callbacks = {}) {
     boss.phase = 2;
     emitShockwaveRing(state, boss.x, boss.y, 160, '#F02835');
     emitComicCallout(state, boss.x, boss.y - 56, 'PHASE 2: FURNACE OVERCLOCK!', '#F02835');
+  } else if (
+    boss.phase === 2 &&
+    (boss.bossKind === 'kiln' || boss.bossKind === 'carillon') &&
+    boss.hp < boss.maxHp * 0.3
+  ) {
+    boss.phase = 3;
+    emitShockwaveRing(state, boss.x, boss.y, 190, '#FFB703');
+    emitComicCallout(state, boss.x, boss.y - 56, 'PHASE 3: CARILLON MELTDOWN!', '#FFB703');
   }
 
+  const p2 = boss.phase >= 2;
+  const p3 = boss.phase === 3;
   const centerX = (ARENA_CONFIG.bounds.left + ARENA_CONFIG.bounds.right) * 0.5;
   const centerY = (ARENA_CONFIG.bounds.top + ARENA_CONFIG.bounds.bottom) * 0.5;
-  const orbitAmpX = boss.phase === 2 ? 150 : 90;
-  const orbitAmpY = boss.phase === 2 ? 85 : 55;
+  const orbitAmpX = p3 ? 185 : p2 ? 150 : 90;
+  const orbitAmpY = p3 ? 105 : p2 ? 85 : 55;
   const targetX = centerX + Math.cos(boss.driftClock * 0.72) * orbitAmpX;
   const targetY = centerY + Math.sin(boss.driftClock * 0.94) * orbitAmpY;
 
@@ -78,79 +88,63 @@ export function stepKilnBossPhase(state, dt, callbacks = {}) {
   boss.x += boss.vx * dt;
   boss.y += boss.vy * dt;
 
-  const rotSpeed = boss.phase === 2 ? 1.45 : 0.92;
+  const rotSpeed = p3 ? 1.85 : p2 ? 1.45 : 0.92;
   boss.plateAngle += rotSpeed * dt;
 
   boss.laserTimer -= dt;
   if (boss.laserState === 'telegraph') {
-    boss.laserAngle += (boss.phase === 2 ? 0.34 : 0.2) * dt;
+    boss.laserAngle += (p3 ? 0.44 : p2 ? 0.34 : 0.2) * dt;
     if (boss.laserTimer <= 0) {
       boss.laserState = 'active';
-      boss.laserTimer = boss.phase === 2 ? 1.55 : 1.3;
+      boss.laserTimer = p3 ? 1.75 : p2 ? 1.55 : 1.3;
     }
   } else if (boss.laserState === 'active') {
-    boss.laserAngle += (boss.phase === 2 ? 0.58 : 0.36) * dt;
+    boss.laserAngle += (p3 ? 0.74 : p2 ? 0.58 : 0.36) * dt;
     resolveKilnLaserContacts(state, boss, callbacks);
     if (boss.laserTimer <= 0) {
       boss.laserState = 'cooldown';
-      boss.laserTimer = boss.phase === 2 ? 0.85 : 1.15;
+      boss.laserTimer = p3 ? 0.65 : p2 ? 0.85 : 1.15;
     }
   } else if (boss.laserTimer <= 0) {
     boss.laserState = 'telegraph';
-    boss.laserTimer = boss.phase === 2 ? 0.9 : 1.15;
+    boss.laserTimer = p3 ? 0.72 : p2 ? 0.9 : 1.15;
   }
 
-  // Phase 2 Split-Mortar salvos & Volt Lancer escorts.
-  if (boss.phase === 2) {
+  // Phase 2/3 Split-Mortar salvos & Volt Lancer escorts.
+  if (p2) {
     boss.mortarTimer -= dt;
-    if (boss.mortarTimer <= 0 && state.mortars.length < 6) {
-      for (let m = 0; m < 2; m += 1) {
+    if (boss.mortarTimer <= 0 && state.mortars.length < (p3 ? 7 : 6)) {
+      for (let m = 0; m < (p3 ? 3 : 2); m += 1) {
         const offsetAngle = state.rng.angle();
         const offsetDist = m === 0 ? 32 : 120;
-        const mx = clamp(
-          state.player.x + Math.cos(offsetAngle) * offsetDist,
-          ARENA_CONFIG.bounds.left + 64,
-          ARENA_CONFIG.bounds.right - 64
-        );
-        const my = clamp(
-          state.player.y + Math.sin(offsetAngle) * offsetDist,
-          ARENA_CONFIG.bounds.top + 64,
-          ARENA_CONFIG.bounds.bottom - 64
-        );
-        state.mortars.push({
+        const mortar = {
           id: state.nextEntityId++,
-          x: mx,
-          y: my,
+          x: state.player.x + Math.cos(offsetAngle) * offsetDist,
+          y: state.player.y + Math.sin(offsetAngle) * offsetDist,
           radius: 58,
           elapsed: 0,
-          fuse: 1.0,
+          fuse: p3 ? 0.9 : 1.0,
           rotOffset: m * (Math.PI / 4),
           grazeCooldown: 0,
           ownerName: boss.name,
-        });
+        };
+        mortar.x = clamp(mortar.x, ARENA_CONFIG.bounds.left + 64, ARENA_CONFIG.bounds.right - 64);
+        mortar.y = clamp(mortar.y, ARENA_CONFIG.bounds.top + 64, ARENA_CONFIG.bounds.bottom - 64);
+        state.mortars.push(mortar);
       }
-      boss.mortarTimer = 2.85;
+      boss.mortarTimer = p3 ? 2.2 : 2.85;
     }
 
     boss.escortTimer -= dt;
     if (boss.escortTimer <= 0 && state.enemies.length < 3 && callbacks.spawnEscort) {
       callbacks.spawnEscort(state, 'lancer');
-      boss.escortTimer = 7.5;
+      boss.escortTimer = p3 ? 5.8 : 7.5;
     }
   }
 
   const bodyDist = Math.hypot(state.player.x - boss.x, state.player.y - boss.y);
   if (bodyDist <= state.player.radius + boss.coreRadius + 6) {
-    applyPlayerDamage(
-      state,
-      {
-        killerName: boss.name,
-        attackLabel: 'FURNACE CORE COLLISION',
-        x: boss.x,
-        y: boss.y,
-      },
-      callbacks
-    );
+    applyPlayerDamage(state, { killerName: boss.name, attackLabel: 'FURNACE CORE COLLISION', x: boss.x, y: boss.y }, callbacks);
   }
 }
 
@@ -188,8 +182,9 @@ export function damageKilnBoss(state, damage, hitKind = 'snapReel', callbacks = 
 
     const defeatedTier = boss.tier || 1;
     state.boss = null;
-    state.biome = 'ivory';
+    state.biome = getCourtForWave(state.wave);
     unlockFeatById(state, defeatedTier >= 3 ? 'carillon_crown' : 'kiln_breaker');
+    if (defeatedTier >= 2) unlockFeatById(state, 'boss_slayer');
     if (callbacks.onBossDefeated) {
       callbacks.onBossDefeated(state, killBonus);
     }
@@ -210,16 +205,7 @@ function resolveKilnLaserContacts(state, boss, callbacks) {
     const dist = pointToSegmentDist(player.x, player.y, boss.x, boss.y, endX, endY);
 
     if (dist <= player.radius + beamHalfWidth) {
-      applyPlayerDamage(
-        state,
-        {
-          killerName: boss.name,
-          attackLabel: `${boss.spokeCount}-SPOKE FURNACE LASER`,
-          x: boss.x,
-          y: boss.y,
-        },
-        callbacks
-      );
+      applyPlayerDamage(state, { killerName: boss.name, attackLabel: `${boss.spokeCount}-SPOKE FURNACE LASER`, x: boss.x, y: boss.y }, callbacks);
       return;
     }
 
@@ -227,17 +213,4 @@ function resolveKilnLaserContacts(state, boss, callbacks) {
       awardNearMissGraze(state, boss, player.x, player.y, callbacks);
     }
   }
-}
-
-function pointToSegmentDist(px, py, ax, ay, bx, by) {
-  const abx = bx - ax;
-  const aby = by - ay;
-  const lenSq = abx * abx + aby * aby;
-  if (lenSq <= 0.0001) return Math.hypot(px - ax, py - ay);
-  const t = clamp(((px - ax) * abx + (py - ay) * aby) / lenSq, 0, 1);
-  return Math.hypot(px - (ax + abx * t), py - (ay + aby * t));
-}
-
-function clamp(value, min, max) {
-  return Math.max(min, Math.min(max, value));
 }

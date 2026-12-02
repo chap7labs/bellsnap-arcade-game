@@ -1,7 +1,18 @@
 // Keyboard and pointer input controller with 100ms action buffering in canvas space.
-import { ARENA_CONFIG } from './config.js';
+import { ARENA_CONFIG, clamp } from './config.js';
 
 const ACTION_BUFFER_MS = 100;
+const EDGE_KEYS = {
+  Enter: 'confirm',
+  KeyR: 'restart',
+  KeyM: 'mute',
+  KeyP: 'pause',
+  Escape: 'pause',
+  Digit1: 'choice0',
+  Digit2: 'choice1',
+  Digit3: 'choice2',
+  Digit4: 'choice3',
+};
 
 export function createInputController(canvas) {
   const keysDown = new Set();
@@ -41,20 +52,8 @@ export function createInputController(canvas) {
         edgeQueue.add('confirm');
       } else if (code === 'ShiftLeft' || code === 'ShiftRight') {
         actionBuffer.dash = now;
-      } else if (code === 'Enter') {
-        edgeQueue.add('confirm');
-      } else if (code === 'KeyR') {
-        edgeQueue.add('restart');
-      } else if (code === 'KeyM') {
-        edgeQueue.add('mute');
-      } else if (code === 'KeyP' || code === 'Escape') {
-        edgeQueue.add('pause');
-      } else if (code === 'Digit1') {
-        edgeQueue.add('choice0');
-      } else if (code === 'Digit2') {
-        edgeQueue.add('choice1');
-      } else if (code === 'Digit3') {
-        edgeQueue.add('choice2');
+      } else if (EDGE_KEYS[code]) {
+        edgeQueue.add(EDGE_KEYS[code]);
       }
     }
   };
@@ -139,7 +138,8 @@ export function sampleSameFrameInput(controller, nowMs = getNowMs()) {
   const c0 = consumeEdge(controller.edgeQueue, 'choice0');
   const c1 = consumeEdge(controller.edgeQueue, 'choice1');
   const c2 = consumeEdge(controller.edgeQueue, 'choice2');
-  const choiceIndex = c0 ? 0 : c1 ? 1 : c2 ? 2 : -1;
+  const c3 = consumeEdge(controller.edgeQueue, 'choice3');
+  const choiceIndex = c0 ? 0 : c1 ? 1 : c2 ? 2 : c3 ? 3 : -1;
 
   return {
     moveX,
@@ -187,8 +187,4 @@ function consumeEdge(edgeQueue, name) {
 
 function getNowMs() {
   return typeof performance !== 'undefined' ? performance.now() : Date.now();
-}
-
-function clamp(value, min, max) {
-  return Math.max(min, Math.min(max, value));
 }

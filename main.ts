@@ -1,3 +1,4 @@
+// BELLSNAP — Tether-Bell Risk-Pot Arena: Snap Inner Rings to Swell Pot, Ring Corner Bells to Bank · 60 Waves, 6 Courts, 12 Costed Tempers, 24 Feats
 import { cpSync, existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -34,7 +35,7 @@ function runPackageExport(): void {
     const dossierPath = join(outDir, 'dossier.json');
     const dossierBytes = buildDossier(outDir, DOSSIER_CAPS);
     writeFileSync(dossierPath, dossierBytes);
-    console.log(`[main.ts v3.0.0] wrote dossier.json (${dossierBytes.byteLength} bytes)`);
+    console.log(`[main.ts v4.0.0] wrote dossier.json (${dossierBytes.byteLength} bytes)`);
   } catch (err: unknown) {
     if (err instanceof DossierError) {
       const limitLabel = err.limit ? ` (${err.limit})` : '';

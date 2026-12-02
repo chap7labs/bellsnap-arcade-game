@@ -1,57 +1,78 @@
-// Top arcade marquee, Boss HP strip, feat ribbon toast, bottom hotbar, and comic callouts.
-import { ARENA_CONFIG, BIOME_PALETTES, COMBAT_TUNING } from './config.js';
-import { clamp, drawBox, drawLabel, drawLine, drawRoundedRect } from './renderEntities.js';
+// Unified warm-ivory top marquee, Boss HP strip, 10s rule strip, toasts, math note, and 1056px hotbar.
+import { ARENA_CONFIG, BIOME_PALETTES, COMBAT_TUNING, clamp } from './config.js';
+import {
+  drawBox,
+  drawBubbleBox,
+  drawLabel,
+  drawLine,
+  drawRoundedRect,
+  fillStrokeCircle,
+  formatPoints,
+  textWidth,
+} from './renderEntities.js';
+
+const THREAT_COLORS = { lancer: '#F02835', mortar: '#A81420', ward: '#1D6BFF', skitter: '#D97706', boss: '#FFB703' };
 
 export function renderTopArcadeMarquee(ctx, state) {
-  const isFurnace = state.biome === 'furnace';
+  const palette = BIOME_PALETTES[state.biome] || BIOME_PALETTES.ivory;
   const h = ARENA_CONFIG.marqueeHeight;
+  const heldPot = state.heldPot || 0;
+  const carryMult = state.carryMult || 1;
 
   ctx.save();
   ctx.fillStyle = '#FDF8EC';
   ctx.fillRect(0, 0, ARENA_CONFIG.width, h);
   drawLine(ctx, 0, h, ARENA_CONFIG.width, h, '#14161F', 2.5);
 
-  drawLabel(ctx, `SCORE ${formatPaddedScore(state.score)}`, 18, 27, 21, '#14161F', 'left', 900);
-  drawLabel(ctx, `HI ${formatPaddedScore(state.highScore)}`, 198, 28, 16, '#5D564C', 'left', 800);
+  drawLabel(ctx, `SCORE ${formatPaddedScore(state.score)}`, 14, 27, 18, '#14161F', 'left');
+  drawLabel(ctx, `HI ${formatPaddedScore(state.highScore)}`, 166, 28, 13, '#5D564C', 'left', 800);
 
-  const isOverdrive = state.chain >= COMBAT_TUNING.chainMax;
-  const badge = { x: 316, y: 10, w: 138, h: 34 };
-  drawBox(ctx, badge, isOverdrive ? '#FFB703' : state.chain > 1 ? '#FFE082' : '#EFE6D2', '#14161F', 2.5, 6);
-  drawLabel(ctx, isOverdrive ? 'x8 OVERDRIVE' : `x${state.chain} CHAIN`, badge.x + badge.w * 0.5, badge.y + 13, 14, '#14161F');
+  const potRect = { x: 256, y: 10, w: 132, h: 34 };
+  drawBox(ctx, potRect, heldPot > 0 ? '#FFB703' : '#EFE6D2', '#14161F', 2.2, 6);
+  const potText = `POT ${formatPoints(heldPot)} · x${carryMult.toFixed(1)}`;
+  drawLabel(ctx, potText, potRect.x + potRect.w * 0.5, potRect.y + 18, textWidth(ctx, potText, 11) > potRect.w - 10 ? 10 : 11, '#14161F');
+
+  const isOver = state.chain >= COMBAT_TUNING.chainMax;
+  const badge = { x: 394, y: 10, w: 88, h: 34 };
+  drawBox(ctx, badge, isOver ? '#FFB703' : state.chain > 1 ? '#FFE082' : '#EFE6D2', '#14161F', 2.2, 6);
+  drawLabel(ctx, isOver ? `x${state.chain} OVERDRIVE` : `x${state.chain}`, badge.x + badge.w * 0.5, badge.y + 13, isOver ? 10 : 14, '#14161F');
 
   const decayRatio = state.chain > 1 ? clamp(state.chainTimer / COMBAT_TUNING.chainDecayDuration, 0, 1) : 0;
   ctx.fillStyle = 'rgba(20, 22, 31, 0.22)';
-  ctx.fillRect(badge.x + 10, badge.y + 24, badge.w - 20, 5);
+  ctx.fillRect(badge.x + 8, badge.y + 24, badge.w - 16, 5);
   if (decayRatio > 0) {
-    ctx.fillStyle = isOverdrive ? '#F02835' : '#1D6BFF';
-    ctx.fillRect(badge.x + 10, badge.y + 24, (badge.w - 20) * decayRatio, 5);
+    ctx.fillStyle = isOver ? '#F02835' : '#1D6BFF';
+    ctx.fillRect(badge.x + 8, badge.y + 24, (badge.w - 16) * decayRatio, 5);
   }
 
   const waveStr = String(state.wave).padStart(2, '0');
-  const nextBossWave = Math.ceil(Math.max(1, state.wave) / 5) * 5;
-  const stageText =
-    state.boss || isFurnace
-      ? `WAVE ${waveStr} · FURNACE CORE · BOSS`
-      : `WAVE ${waveStr} · ${BIOME_PALETTES.ivory.label} · BOSS W${nextBossWave}`;
-  const pill = { x: (ARENA_CONFIG.width - 352) * 0.5, y: 10, w: 352, h: 34 };
-  drawBox(ctx, pill, '#14161F', isFurnace ? '#FFB703' : '#14161F', 2.5, 17);
-  drawLabel(ctx, stageText, ARENA_CONFIG.width * 0.5, pill.y + pill.h * 0.5 + 1, 14, isFurnace ? '#FFB703' : '#FDF8EC');
+  const nextBoss = Math.ceil(Math.max(1, state.wave) / 5) * 5;
+  const baseStage = `WAVE ${waveStr}/${ARENA_CONFIG.totalWaves} · ${palette.label}`;
+  const fullStage = state.boss ? `${baseStage} · BOSS` : `${baseStage} · BOSS W${nextBoss}`;
+  const pill = { x: 488, y: 10, w: 304, h: 34 };
+  const stageText = textWidth(ctx, fullStage, 11.5) <= pill.w - 18 ? fullStage : baseStage;
+  drawBox(ctx, pill, '#14161F', palette.dark ? '#FFB703' : '#14161F', 2.5, 17);
+  drawLabel(ctx, stageText, 640, pill.y + pill.h * 0.5 + 1, 11.5, palette.dark ? '#FFB703' : '#FDF8EC');
 
   const maxLives = state.maxLives || 3;
   for (let i = 0; i < maxLives; i += 1) {
-    drawHeartGlyph(ctx, 974 + i * 34, 27, 12, i < state.lives);
+    drawHeartGlyph(ctx, 976 + i * 34, 27, 12, i < state.lives);
   }
 
-  const cred = { x: 1084, y: 10, w: 172, h: 34 };
+  const cred = { x: 1084, y: 10, w: 178, h: 34 };
   drawBox(ctx, cred, '#EFE6D2', '#14161F', 2.5, 6);
   drawLabel(ctx, `CREDITS ${String(state.credits).padStart(2, '0')}`, cred.x + cred.w * 0.5, cred.y + 18, 16, '#14161F');
+
+  if (!state.boss) {
+    drawBox(ctx, { x: 340, y: h, w: 600, h: 16 }, '#FDF8EC', '#14161F', 1.5, 4);
+    drawLabel(ctx, 'ONE RULE: SNAP NEARER THE HEART TO SWELL POT · RING CORNER BELL TO BANK', 640, h + 8.5, 10, '#14161F', 'center', 800);
+  }
   ctx.restore();
 }
 
 export function renderBossHealthStrip(ctx, state) {
   const boss = state.boss;
   if (!boss) return;
-
   const w = 660;
   const h = 34;
   const x = (ARENA_CONFIG.width - w) * 0.5;
@@ -63,7 +84,6 @@ export function renderBossHealthStrip(ctx, state) {
   ctx.lineWidth = 7;
   drawRoundedRect(ctx, x, y, w, h, 7);
   ctx.stroke();
-
   drawBox(ctx, { x, y, w, h }, '#0B1020', '#FDF8EC', 3, 7);
   drawLabel(ctx, `${boss.name || 'CLOCKWORK KILN'} · PHASE ${boss.phase}`, x + 14, y + h * 0.5 + 0.5, 15, '#FDF8EC', 'left');
 
@@ -71,7 +91,6 @@ export function renderBossHealthStrip(ctx, state) {
   const barY = y + 6;
   const barW = w - 302;
   const barH = h - 12;
-
   ctx.fillStyle = '#18213D';
   ctx.fillRect(barX, barY, barW, barH);
   const fillW = barW * hpRatio;
@@ -82,8 +101,7 @@ export function renderBossHealthStrip(ctx, state) {
     ctx.fillRect(barX, barY, fillW, 5);
   }
   for (let s = 1; s < 10; s += 1) {
-    const tx = barX + (barW * s) / 10;
-    drawLine(ctx, tx, barY, tx, barY + barH, '#0B1020', 2.2);
+    drawLine(ctx, barX + (barW * s) / 10, barY, barX + (barW * s) / 10, barY + barH, '#0B1020', 2.2);
   }
   ctx.strokeStyle = '#14161F';
   ctx.lineWidth = 2;
@@ -92,29 +110,19 @@ export function renderBossHealthStrip(ctx, state) {
 }
 
 export function renderFeatToast(ctx, state) {
-  const toast = state.featToast;
-  if (!toast || toast.timer <= 0 || state.boss) return;
-
-  const w = 430;
-  const h = 32;
-  const x = (ARENA_CONFIG.width - w) * 0.5;
-  const y = 60;
-
-  ctx.save();
-  ctx.globalAlpha = clamp(toast.timer / 0.35, 0, 1);
-  ctx.fillStyle = '#14161F';
-  drawRoundedRect(ctx, x + 2.5, y + 2.5, w, h, 8);
-  ctx.fill();
-
-  drawBox(ctx, { x, y, w, h }, '#FDF8EC', '#14161F', 2.5, 8);
-  drawBox(ctx, { x: x + 6, y: y + 5, w: 22, h: 22 }, '#FFB703', '#14161F', 1.8, 5);
-  drawLabel(ctx, '★', x + 17, y + h * 0.5 + 0.5, 13, '#14161F');
-  drawLabel(ctx, `★ FEAT: ${toast.title}   +${formatPoints(toast.bonus)}`, x + w * 0.5 + 10, y + h * 0.5 + 0.5, 14, '#14161F');
-  ctx.restore();
+  const feat = state.featToast;
+  if (feat && feat.timer > 0 && !state.boss) {
+    drawToastRibbon(ctx, 74, 410, 30, feat.timer, '#FFB703', '#14161F', `★ FEAT: ${feat.title}   +${formatPoints(feat.bonus)}`);
+  }
+  const temper = state.temperToast;
+  if (temper && temper.timer > 0) {
+    const ty = state.boss ? 96 : feat && feat.timer > 0 ? 108 : 74;
+    drawToastRibbon(ctx, ty, 456, 28, temper.timer, '#D97706', '#D9A73B', `TEMPER: ${temper.name} · ${temper.desc}`);
+  }
 }
 
 export function renderBottomAbilityBar(ctx, state, audioMuted = false) {
-  const barW = 860;
+  const barW = 1056;
   const barH = 44;
   const barX = (ARENA_CONFIG.width - barW) * 0.5;
   const barY = 664;
@@ -125,27 +133,35 @@ export function renderBottomAbilityBar(ctx, state, audioMuted = false) {
   drawBox(ctx, { x: barX, y: barY, w: barW, h: barH }, '#EFE6D2', '#14161F', 2.5, 8);
 
   for (const c of [
-    { x: barX + 8, w: 214, label: '[SPACE / LMB] SNAP-REEL', ratio: snapRatio, accent: '#FFB703', readyText: 'READY' },
-    { x: barX + 228, w: 222, label: '[SHIFT / RMB] GRAZE-DASH', ratio: dashRatio, accent: '#1D6BFF', readyText: 'READY' },
-    { x: barX + 456, w: 84, label: '[R] RETRY', ratio: 1, accent: '#E2D6BE', readyText: '' },
-    { x: barX + 546, w: 92, label: audioMuted ? '[M] SFX OFF' : '[M] SFX ON', ratio: 1, accent: audioMuted ? '#F02835' : '#1D6BFF', readyText: '' },
+    { x: barX + 10, w: 196, label: '[SPACE/LMB] SNAP-REEL', ratio: snapRatio, accent: '#FFB703', readyText: 'READY' },
+    { x: barX + 212, w: 220, label: '[SHIFT/RMB] GRAZE-DASH', ratio: dashRatio, accent: '#1D6BFF', readyText: 'READY' },
+    { x: barX + 438, w: 76, label: '[R] RETRY', ratio: 1, accent: '#E2D6BE', readyText: '' },
+    { x: barX + 520, w: 82, label: audioMuted ? '[M] SFX OFF' : '[M] SFX', ratio: 1, accent: audioMuted ? '#F02835' : '#1D6BFF', readyText: '' },
   ]) {
     drawAbilityCell(ctx, { ...c, y: barY + 6, h: 32 });
   }
 
+  const pipBox = { x: barX + 608, y: barY + 6, w: 148, h: 32 };
+  drawBox(ctx, pipBox, '#FDF8EC', '#14161F', 1.8, 5);
+  drawLabel(ctx, 'NEXT 5s', pipBox.x + 8, pipBox.y + 16.5, 10, '#5D564C', 'left');
+  (state.nextThreatQueue || []).slice(0, 4).forEach((kind, i) => {
+    fillStrokeCircle(ctx, pipBox.x + 70 + i * 20, pipBox.y + 16, 6.5, THREAT_COLORS[kind] || '#F02835', 1.8);
+  });
+
   const mods = (state.activeMods || []).slice(0, 3);
-  const modX = barX + 644;
-  if (mods.length === 0) {
-    drawBox(ctx, { x: modX, y: barY + 6, w: 208, h: 32 }, '#E6DBC6', '#14161F', 1.8, 5);
-    drawLabel(ctx, 'MODS: NONE', modX + 104, barY + 22, 12, '#6E675C', 'center', 800);
-  } else {
-    mods.forEach((mod, i) => {
-      const px = modX + i * 70;
-      const py = barY + 6;
-      drawBox(ctx, { x: px, y: py, w: 65, h: 32 }, '#FDF8EC', '#14161F', 1.8, 5);
-      drawBox(ctx, { x: px + 4, y: py + 6, w: 12, h: 20 }, mod.accent || '#FFB703', '#14161F', 1.5, 3);
-      drawLabel(ctx, mod.tag || 'MOD', px + 40, py + 16.5, 11, '#14161F');
-    });
+  const modX = barX + 762;
+  for (let i = 0; i < 3; i += 1) {
+    const px = modX + i * 96;
+    const py = barY + 6;
+    const mod = mods[i];
+    if (mod) {
+      drawBox(ctx, { x: px, y: py, w: 92, h: 32 }, '#FDF8EC', '#B45309', 2, 5);
+      drawBox(ctx, { x: px + 5, y: py + 6, w: 12, h: 20 }, mod.accent || '#FFB703', '#14161F', 1.5, 3);
+      drawLabel(ctx, mod.tag || 'TMP', px + 54, py + 16.5, 11, '#14161F');
+    } else {
+      drawBox(ctx, { x: px, y: py, w: 92, h: 32 }, '#E6DBC6', '#9C8F78', 1.5, 5);
+      drawLabel(ctx, 'TEMPER', px + 46, py + 16.5, 10, '#786B55', 'center', 800);
+    }
   }
   ctx.restore();
 }
@@ -156,7 +172,6 @@ export function renderComicCallouts(ctx, state) {
     const scale = callout.scale || 1;
     const x = clamp(callout.x, 120, ARENA_CONFIG.width - 120);
     const y = clamp(callout.y, ARENA_CONFIG.bounds.top + 26, ARENA_CONFIG.bounds.bottom - 24);
-
     ctx.save();
     ctx.translate(x, y);
     ctx.scale(scale, scale);
@@ -165,60 +180,78 @@ export function renderComicCallouts(ctx, state) {
     else drawStandardCallout(ctx, callout);
     ctx.restore();
   }
+
+  const note = state.lastMathNote;
+  if (note && note.timer > 0 && note.text) {
+    ctx.save();
+    ctx.globalAlpha = clamp(note.timer / 0.35, 0, 1);
+    const w = Math.max(200, Math.ceil(textWidth(ctx, note.text, 11, 800) + 24));
+    const h = 22;
+    const cx = clamp(note.x || 640, w * 0.5 + 16, ARENA_CONFIG.width - w * 0.5 - 16);
+    const cy = clamp((note.y || 360) + 12, ARENA_CONFIG.bounds.top + 48, ARENA_CONFIG.bounds.bottom - 24);
+    drawBox(ctx, { x: cx - w * 0.5, y: cy - h * 0.5, w, h }, '#FDF8EC', '#14161F', 2, 6);
+    ctx.fillStyle = '#FFB703';
+    ctx.fillRect(cx - w * 0.5 + 4, cy - h * 0.5 + 4, 5, h - 8);
+    drawLabel(ctx, note.text, cx + 4, cy + 0.5, 11, '#14161F', 'center', 800);
+    ctx.restore();
+  }
+}
+
+function drawToastRibbon(ctx, y, w, h, timer, accent, border, text) {
+  const x = (ARENA_CONFIG.width - w) * 0.5;
+  ctx.save();
+  ctx.globalAlpha = clamp(timer / 0.35, 0, 1);
+  ctx.fillStyle = '#14161F';
+  drawRoundedRect(ctx, x + 2.5, y + 2.5, w, h, 8);
+  ctx.fill();
+  drawBox(ctx, { x, y, w, h }, '#FDF8EC', border, 2.4, 8);
+  ctx.fillStyle = accent;
+  ctx.fillRect(x + 6, y + 5, 8, h - 10);
+  drawLabel(ctx, text, x + w * 0.5 + 4, y + h * 0.5 + 0.5, 13, '#14161F');
+  ctx.restore();
 }
 
 function drawStandardCallout(ctx, callout) {
   ctx.rotate(-0.055);
   ctx.textBaseline = 'middle';
-
   const text = String(callout.text || '');
-  const multMatch = text.match(/^(.*?)\s*\b(x[2-8])\b\s*(.*)$/);
+  const m = text.match(/^(.*?)\s*\b(x[2-8])(?![.\d])\s*(.*)$/);
   const color = callout.color || '#FFB703';
 
-  if (!multMatch) {
-    ctx.font = '900 20px system-ui, sans-serif';
+  if (!m) {
     ctx.textAlign = 'center';
     drawOutlinedCalloutSpan(ctx, text, 0, 0, color);
     return;
   }
 
-  const before = multMatch[1].trim();
-  const token = multMatch[2];
-  const after = multMatch[3].trim();
-
-  ctx.font = '900 20px system-ui, sans-serif';
-  const wBefore = before ? ctx.measureText(before).width : 0;
-  const wAfter = after ? ctx.measureText(after).width : 0;
-
-  ctx.font = '900 16px system-ui, sans-serif';
-  const pillW = Math.max(38, Math.ceil(ctx.measureText(token).width + 18));
-  const pillH = 26;
+  const before = m[1].trim();
+  const token = m[2];
+  const after = m[3].trim();
+  const wBefore = before ? textWidth(ctx, before, 20) : 0;
+  const wAfter = after ? textWidth(ctx, after, 20) : 0;
+  const pillW = Math.max(38, Math.ceil(textWidth(ctx, token, 16) + 18));
   const gap = 12;
-  let cursorX = -(wBefore + (before ? gap : 0) + pillW + (after ? gap : 0) + wAfter) * 0.5;
+  let cx = -(wBefore + (before ? gap : 0) + pillW + (after ? gap : 0) + wAfter) * 0.5;
 
   ctx.textAlign = 'left';
   if (before) {
-    ctx.font = '900 20px system-ui, sans-serif';
-    drawOutlinedCalloutSpan(ctx, before, cursorX, 0, color);
-    cursorX += wBefore + gap;
+    drawOutlinedCalloutSpan(ctx, before, cx, 0, color);
+    cx += wBefore + gap;
   }
-
   ctx.save();
   ctx.fillStyle = '#14161F';
-  drawRoundedRect(ctx, cursorX + 2.5, -pillH * 0.5 + 2.5, pillW, pillH, 7);
+  drawRoundedRect(ctx, cx + 2.5, -10.5, pillW, 26, 7);
   ctx.fill();
-  drawBox(ctx, { x: cursorX, y: -pillH * 0.5, w: pillW, h: pillH }, '#FFB703', '#14161F', 2.5, 7);
-  drawLabel(ctx, token, cursorX + pillW * 0.5, 0.5, 16, '#14161F');
+  drawBox(ctx, { x: cx, y: -13, w: pillW, h: 26 }, '#FFB703', '#14161F', 2.5, 7);
+  drawLabel(ctx, token, cx + pillW * 0.5, 0.5, 16, '#14161F');
   ctx.restore();
 
-  cursorX += pillW + gap;
-  if (after) {
-    ctx.font = '900 20px system-ui, sans-serif';
-    drawOutlinedCalloutSpan(ctx, after, cursorX, 0, color);
-  }
+  cx += pillW + gap;
+  if (after) drawOutlinedCalloutSpan(ctx, after, cx, 0, color);
 }
 
 function drawOutlinedCalloutSpan(ctx, text, x, y, color) {
+  ctx.font = '900 20px system-ui, sans-serif';
   ctx.fillStyle = '#14161F';
   ctx.fillText(text, x + 2.5, y + 2.5);
   ctx.lineWidth = 5;
@@ -229,56 +262,24 @@ function drawOutlinedCalloutSpan(ctx, text, x, y, color) {
 }
 
 function drawSpeechBubble(ctx, text, tailDir) {
-  ctx.font = '900 18px system-ui, sans-serif';
-  const bw = Math.max(116, Math.ceil(ctx.measureText(text).width + 32));
+  const bw = Math.max(116, Math.ceil(textWidth(ctx, text, 18) + 32));
   const bh = 38;
   const bx = -bw * 0.5;
   const by = -bh * 0.5;
-
-  const trace = (ox, oy) => {
-    drawRoundedRect(ctx, bx + ox, by + oy, bw, bh, 10);
-    if (tailDir === 'down-left') {
-      ctx.moveTo(bx + 26 + ox, by + bh + oy - 2);
-      ctx.lineTo(bx + 8 + ox, by + bh + 18 + oy);
-      ctx.lineTo(bx + 44 + ox, by + bh + oy - 2);
-    } else if (tailDir === 'down-right') {
-      ctx.moveTo(bx + bw - 44 + ox, by + bh + oy - 2);
-      ctx.lineTo(bx + bw - 8 + ox, by + bh + 18 + oy);
-      ctx.lineTo(bx + bw - 26 + ox, by + bh + oy - 2);
-    } else {
-      ctx.moveTo(ox - 10, by + bh + oy - 2);
-      ctx.lineTo(ox, by + bh + 16 + oy);
-      ctx.lineTo(ox + 10, by + bh + oy - 2);
-    }
-  };
-
-  ctx.fillStyle = '#14161F';
-  trace(3, 3);
-  ctx.fill();
-  ctx.strokeStyle = '#14161F';
-  ctx.lineWidth = 6;
-  ctx.lineJoin = 'round';
-  trace(0, 0);
-  ctx.stroke();
-  ctx.fillStyle = '#FDF8EC';
-  trace(0, 0);
-  ctx.fill();
+  const tail = tailDir === 'down-left' ? [bx + 26, bx + 8, bx + 44] : tailDir === 'down-right' ? [bx + bw - 44, bx + bw - 8, bx + bw - 26] : [-10, 0, 10];
+  drawBubbleBox(ctx, bx, by, bw, bh, 10, tail[0], tail[1], by + bh + 17, tail[2]);
   drawLabel(ctx, text, 0, 1, 18, '#14161F');
 }
 
 function drawAbilityCell(ctx, { x, y, w, h, label, ratio, accent, readyText }) {
   const ready = ratio >= 0.999;
-  ctx.save();
   drawBox(ctx, { x, y, w, h }, '#FDF8EC', '#14161F', 1.8, 5);
   if (readyText) {
     ctx.fillStyle = ready ? accent : 'rgba(141, 153, 184, 0.35)';
     ctx.fillRect(x + 4, y + h - 6, (w - 8) * ratio, 3.5);
   }
-  drawLabel(ctx, label, readyText ? x + 8 : x + w * 0.5, y + (readyText ? 13 : 16), 12, '#14161F', readyText ? 'left' : 'center', 800);
-  if (readyText && ready) {
-    drawLabel(ctx, readyText, x + w - 8, y + 13, 10, accent === '#FFB703' ? '#B45309' : accent, 'right', 900);
-  }
-  ctx.restore();
+  drawLabel(ctx, label, readyText ? x + 8 : x + w * 0.5, y + (readyText ? 13 : 16), readyText ? 10.5 : 11.5, '#14161F', readyText ? 'left' : 'center', 800);
+  if (readyText && ready) drawLabel(ctx, readyText, x + w - 8, y + 13, 9.5, accent === '#FFB703' ? '#B45309' : accent, 'right');
 }
 
 function drawHeartGlyph(ctx, cx, cy, size, filled) {
@@ -299,8 +300,4 @@ function drawHeartGlyph(ctx, cx, cy, size, filled) {
 
 function formatPaddedScore(score) {
   return formatPoints(score).padStart(7, '0');
-}
-
-function formatPoints(score) {
-  return Math.max(0, Math.floor(score || 0)).toLocaleString('en-US');
 }

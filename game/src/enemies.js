@@ -1,5 +1,5 @@
 // Escalating wave formations, 4 distinct enemy archetypes, telegraphed rails, and mortar zones.
-import { ARENA_CONFIG, COMBAT_TUNING } from './config.js';
+import { ARENA_CONFIG, COMBAT_TUNING, clamp, clampToBounds, getCourtForWave, normalizeAngle } from './config.js';
 import { getModBonus } from './foundryMods.js';
 import { applyPlayerDamage } from './player.js';
 import { awardNearMissGraze } from './scoring.js';
@@ -12,19 +12,22 @@ export function spawnWaveFormation(state, waveNumber) {
   state.waveBannerTimer = 1.9;
   state.projectiles.length = 0;
   state.mortars.length = 0;
+  state.biome = getCourtForWave(waveNumber);
+  const nextWave = waveNumber + 1;
+  state.nextThreatQueue = nextWave % 5 === 0
+    ? ['boss', 'lancer', 'skitter']
+    : ['skitter', 'lancer', ...(nextWave >= 2 ? ['mortar'] : []), ...(nextWave >= 3 ? ['ward'] : [])];
 
   if (waveNumber % 5 === 0) {
-    state.biome = 'furnace';
     spawnClockworkKiln(state, waveNumber);
     spawnEnemyAtSafeEdge(state, 'skitter', waveNumber);
     spawnEnemyAtSafeEdge(state, 'lancer', waveNumber);
     return;
   }
 
-  state.biome = 'ivory';
   state.boss = null;
 
-  const totalCount = Math.min(14, 4 + Math.floor(waveNumber * 1.4));
+  const totalCount = Math.min(16, 4 + Math.floor(waveNumber * 1.4) + Math.max(0, getModBonus(state, 'extraEnemy')));
   const pool = ['skitter'];
   if (waveNumber >= 1) pool.push('lancer');
   if (waveNumber >= 2) pool.push('mortar');
@@ -66,30 +69,14 @@ export function stepEnemyTelegraphs(state, dt, callbacks = {}) {
       stepMirrorWardEnemy(enemy, toPlayerAngle, dt);
     }
 
-    enemy.x = clamp(
-      enemy.x + enemy.vx * dt,
-      ARENA_CONFIG.bounds.left + enemy.radius,
-      ARENA_CONFIG.bounds.right - enemy.radius
-    );
-    enemy.y = clamp(
-      enemy.y + enemy.vy * dt,
-      ARENA_CONFIG.bounds.top + enemy.radius,
-      ARENA_CONFIG.bounds.bottom - enemy.radius
-    );
+    enemy.x += enemy.vx * dt;
+    enemy.y += enemy.vy * dt;
+    clampToBounds(enemy);
 
     const postDist = Math.hypot(player.x - enemy.x, player.y - enemy.y);
     const grazeRadius = COMBAT_TUNING.grazeRadius + getModBonus(state, 'grazeRadius');
     if (postDist <= player.radius + enemy.radius) {
-      applyPlayerDamage(
-        state,
-        {
-          killerName: enemy.displayName,
-          attackLabel: 'CONTACT IMPACT',
-          x: enemy.x,
-          y: enemy.y,
-        },
-        callbacks
-      );
+      applyPlayerDamage(state, { killerName: enemy.displayName, attackLabel: 'CONTACT IMPACT', x: enemy.x, y: enemy.y }, callbacks);
     } else if (postDist <= player.radius + enemy.radius + grazeRadius) {
       awardNearMissGraze(state, enemy, (player.x + enemy.x) * 0.5, (player.y + enemy.y) * 0.5, callbacks);
     }
@@ -119,19 +106,8 @@ export function stepEnemyProjectiles(state, dt, callbacks = {}) {
 
     const dist = Math.hypot(player.x - proj.x, player.y - proj.y);
     if (dist <= player.radius + proj.radius) {
-      const hit = applyPlayerDamage(
-        state,
-        {
-          killerName: proj.ownerName || 'VOLT LANCER',
-          attackLabel: proj.label || 'CRIMSON BOLT',
-          x: proj.x,
-          y: proj.y,
-        },
-        callbacks
-      );
-      if (hit) {
-        projectiles.splice(i, 1);
-      }
+      const hit = applyPlayerDamage(state, { killerName: proj.ownerName || 'VOLT LANCER', attackLabel: proj.label || 'CRIMSON BOLT', x: proj.x, y: proj.y }, callbacks);
+      if (hit) projectiles.splice(i, 1);
       continue;
     }
 
@@ -162,30 +138,18 @@ export function stepMortarZones(state, dt, callbacks = {}) {
     if (mortar.elapsed >= mortar.fuse) {
       emitShockwaveRing(state, mortar.x, mortar.y, mortar.radius + 20, '#F02835');
       emitImpactBurst(state, mortar.x, mortar.y, '#F02835', 12);
-
       if (dist <= mortar.radius + player.radius * 0.65) {
-        applyPlayerDamage(
-          state,
-          {
-            killerName: mortar.ownerName || 'SHARD MORTAR',
-            attackLabel: 'CRIMSON RING DETONATION',
-            x: mortar.x,
-            y: mortar.y,
-          },
-          callbacks
-        );
+        applyPlayerDamage(state, { killerName: mortar.ownerName || 'SHARD MORTAR', attackLabel: 'CRIMSON RING DETONATION', x: mortar.x, y: mortar.y }, callbacks);
       }
 
-      // Burst into 4 crisp readable cross-bolts.
       for (let b = 0; b < 4; b += 1) {
         const angle = mortar.rotOffset + (b * Math.PI) / 2;
-        const speed = 290;
         state.projectiles.push({
           id: state.nextEntityId++,
           x: mortar.x,
           y: mortar.y,
-          vx: Math.cos(angle) * speed,
-          vy: Math.sin(angle) * speed,
+          vx: Math.cos(angle) * 290,
+          vy: Math.sin(angle) * 290,
           radius: 7,
           life: 2.6,
           grazeCooldown: 0,
@@ -199,28 +163,17 @@ export function stepMortarZones(state, dt, callbacks = {}) {
 }
 
 export function spawnEnemyAtSafeEdge(state, archetype, waveNumber = state.wave) {
-  const { bounds } = ARENA_CONFIG;
-  let spawnX = bounds.left + 80;
-  let spawnY = bounds.top + 80;
+  const b = ARENA_CONFIG.bounds;
+  let spawnX = b.left + 80;
+  let spawnY = b.top + 80;
 
   for (let attempt = 0; attempt < 16; attempt += 1) {
     const side = state.rng.int(0, 3);
-    if (side === 0) {
-      spawnX = state.rng.range(bounds.left + 40, bounds.right - 40);
-      spawnY = bounds.top + 42;
-    } else if (side === 1) {
-      spawnX = bounds.right - 42;
-      spawnY = state.rng.range(bounds.top + 40, bounds.bottom - 40);
-    } else if (side === 2) {
-      spawnX = state.rng.range(bounds.left + 40, bounds.right - 40);
-      spawnY = bounds.bottom - 42;
-    } else {
-      spawnX = bounds.left + 42;
-      spawnY = state.rng.range(bounds.top + 40, bounds.bottom - 40);
-    }
-    if (Math.hypot(spawnX - state.player.x, spawnY - state.player.y) >= 210) {
-      break;
-    }
+    const rx = state.rng.range(b.left + 40, b.right - 40);
+    const ry = state.rng.range(b.top + 40, b.bottom - 40);
+    spawnX = side === 1 ? b.right - 42 : side === 3 ? b.left + 42 : rx;
+    spawnY = side === 0 ? b.top + 42 : side === 2 ? b.bottom - 42 : ry;
+    if (Math.hypot(spawnX - state.player.x, spawnY - state.player.y) >= 210) break;
   }
 
   const enemy = createEnemyRecord(state, archetype, spawnX, spawnY, waveNumber);
@@ -237,6 +190,8 @@ function createEnemyRecord(state, archetype, x, y, waveNumber) {
     ward: { displayName: 'MIRROR WARD', radius: 20, hp: 4 + hpBoost, speed: 112 },
   };
   const cfg = templates[archetype] || templates.skitter;
+  const spdMult = 1 + getModBonus(state, 'enemySpeed');
+  const lockMult = Math.max(0.45, 1 - getModBonus(state, 'lockSpeed'));
 
   return {
     id: state.nextEntityId++,
@@ -249,11 +204,11 @@ function createEnemyRecord(state, archetype, x, y, waveNumber) {
     radius: cfg.radius,
     hp: cfg.hp,
     maxHp: cfg.hp,
-    speed: cfg.speed,
+    speed: Math.round(cfg.speed * spdMult),
     facingAngle: Math.atan2(state.player.y - y, state.player.x - x),
     actionTimer: state.rng.range(0.8, 1.8),
     telegraphTimer: 0,
-    telegraphDuration: 0.68,
+    telegraphDuration: +(0.68 * lockMult).toFixed(2),
     railAngle: 0,
     outerHitCooldown: 0,
     hitFlashTimer: 0,
@@ -353,17 +308,6 @@ function pointToRayDist(px, py, rx, ry, angle, maxLen) {
   return Math.hypot(px - (rx + dx * t), py - (ry + dy * t));
 }
 
-function normalizeAngle(angle) {
-  let a = angle;
-  while (a > Math.PI) a -= Math.PI * 2;
-  while (a < -Math.PI) a += Math.PI * 2;
-  return a;
-}
-
 function lerp(a, b, t) {
   return a + (b - a) * t;
-}
-
-function clamp(value, min, max) {
-  return Math.max(min, Math.min(max, value));
 }

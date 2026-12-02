@@ -1,5 +1,5 @@
 // Authoritative game state creation, run resets, wave telemetry, and arcade high scores.
-import { ARENA_CONFIG, COMBAT_TUNING } from './config.js';
+import { ARENA_CONFIG, COMBAT_TUNING, CORNER_BELLS } from './config.js';
 import { createSeededRng } from './rng.js';
 
 const STORAGE_KEY = 'bellsnap_highscores_v1';
@@ -44,7 +44,16 @@ export function createGameState(seed = 0x42454c4c) {
     modChoices: [],
     unlockedFeats: [],
     featToast: null,
-    scoreBreakdown: { snapChains: 0, graze: 0, bossBounty: 0, feats: 0 },
+    heldPot: 0,
+    carryMult: 1.0,
+    potSpilledLast: 0,
+    bankCount: 0,
+    heartHits: 0,
+    cornerBells: CORNER_BELLS.map((b) => ({ ...b, flashTimer: 0, cooldown: 0 })),
+    lastMathNote: null,
+    temperToast: null,
+    nextThreatQueue: ['lancer', 'mortar', 'ward', 'skitter'],
+    scoreBreakdown: { bankedPots: 0, snapChains: 0, graze: 0, bossBounty: 0, feats: 0 },
     waveScoreHistory: [],
     hitstopTimer: 0,
     screenShake: 0,

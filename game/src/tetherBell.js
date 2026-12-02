@@ -1,8 +1,8 @@
 // 148px brass tether-bell orbital physics, Snap-Reel cleave corridor, and hit resolution.
-import { ARENA_CONFIG, COMBAT_TUNING } from './config.js';
+import { COMBAT_TUNING, clamp, clampToBounds, normalizeAngle, pointToSegmentDist } from './config.js';
 import { checkAndUnlockFeats, unlockFeatById } from './feats.js';
 import { getModBonus } from './foundryMods.js';
-import { awardRiskChainHit } from './scoring.js';
+import { awardRiskChainHit, bankCornerBellPot } from './scoring.js';
 import { damageKilnBoss } from './bossKiln.js';
 import { emitComicCallout, emitImpactBurst, emitShockwaveRing } from './vfx.js';
 
@@ -10,6 +10,10 @@ export function stepTetherBellPhysics(state, dt, callbacks = {}) {
   const { player, bell } = state;
   bell.snapCooldown = Math.max(0, bell.snapCooldown - dt);
   bell.cleaveActiveTimer = Math.max(0, bell.cleaveActiveTimer - dt);
+  for (const cb of state.cornerBells || []) {
+    cb.flashTimer = Math.max(0, cb.flashTimer - dt);
+    cb.cooldown = Math.max(0, cb.cooldown - dt);
+  }
 
   if (bell.state === 'snapping') {
     stepSnapReelFlight(state, dt, callbacks);
@@ -41,8 +45,9 @@ export function stepTetherBellPhysics(state, dt, callbacks = {}) {
 
   bell.vx = (nextX - bell.x) / Math.max(dt, 0.001);
   bell.vy = (nextY - bell.y) / Math.max(dt, 0.001);
-  bell.x = clamp(nextX, ARENA_CONFIG.bounds.left + bell.radius, ARENA_CONFIG.bounds.right - bell.radius);
-  bell.y = clamp(nextY, ARENA_CONFIG.bounds.top + bell.radius, ARENA_CONFIG.bounds.bottom - bell.radius);
+  bell.x = nextX;
+  bell.y = nextY;
+  clampToBounds(bell);
 
   // Enforce exact 148px tether cap relative to the Striker.
   const relX = bell.x - player.x;
@@ -54,6 +59,13 @@ export function stepTetherBellPhysics(state, dt, callbacks = {}) {
     bell.y = player.y + relY * scale;
   }
 
+  if ((state.heldPot || 0) > 0) {
+    for (const cb of state.cornerBells || []) {
+      if (Math.hypot(cb.x - bell.x, cb.y - bell.y) <= bell.radius + cb.radius + 6) {
+        bankCornerBellPot(state, cb, callbacks);
+      }
+    }
+  }
   resolveBellCleaveHits(state, callbacks, false);
 }
 
@@ -70,11 +82,18 @@ export function triggerSnapReel(state, callbacks = {}) {
   bell.snapTargetX = player.x;
   bell.snapTargetY = player.y;
   bell.hitIdsThisSnap = [];
-  const baseCleave =
-    state.chain >= 8 ? COMBAT_TUNING.cleaveWidthOverdrive : COMBAT_TUNING.cleaveWidthNormal;
-  bell.cleaveWidth = baseCleave + getModBonus(state, 'cleaveWidth');
+  const isOverdrive = state.chain >= COMBAT_TUNING.chainMax;
+  const baseCleave = isOverdrive ? COMBAT_TUNING.cleaveWidthOverdrive : COMBAT_TUNING.cleaveWidthNormal;
+  bell.cleaveWidth = Math.max(18, baseCleave + getModBonus(state, 'cleaveWidth'));
   bell.cleaveActiveTimer = 0.22;
   bell.snapCooldown = Math.max(0.14, COMBAT_TUNING.snapCooldown + getModBonus(state, 'snapCooldown'));
+  const recoil = getModBonus(state, 'recoil');
+  if (recoil > 0) {
+    const ang = Math.atan2(player.y - bell.y, player.x - bell.x);
+    player.x += Math.cos(ang) * 28 * recoil;
+    player.y += Math.sin(ang) * 28 * recoil;
+    clampToBounds(player);
+  }
 
   state.vfx.cleaveCorridors.push({
     x1: bell.x,
@@ -84,7 +103,7 @@ export function triggerSnapReel(state, callbacks = {}) {
     width: bell.cleaveWidth,
     life: 0.24,
     maxLife: 0.24,
-    overdrive: state.chain >= 8,
+    overdrive: isOverdrive,
   });
 
   if (callbacks.onSnapStart) {
@@ -99,50 +118,33 @@ export function resolveBellCleaveHits(state, callbacks = {}, isSnapCleave = fals
   let hitsThisPass = 0;
   let parriedThisPass = 0;
   const bonusDmg = isSnapCleave ? getModBonus(state, 'bellDamage') : 0;
+  const halfWidth = bell.cleaveWidth * 0.5;
+  const segDist = (x, y) => pointToSegmentDist(x, y, bell.snapOriginX, bell.snapOriginY, player.x, player.y);
 
   if (isSnapCleave) {
-    const halfWidth = bell.cleaveWidth * 0.5;
-    // Destroy any enemy projectile inside the golden Snap-Reel cleave corridor.
     for (let i = state.projectiles.length - 1; i >= 0; i -= 1) {
       const proj = state.projectiles[i];
-      const distToCorridor = pointToSegmentDist(
-        proj.x,
-        proj.y,
-        bell.snapOriginX,
-        bell.snapOriginY,
-        player.x,
-        player.y
-      );
-      if (distToCorridor <= halfWidth + proj.radius) {
+      if (segDist(proj.x, proj.y) <= halfWidth + proj.radius) {
         emitImpactBurst(state, proj.x, proj.y, '#FFB703', 6);
         state.projectiles.splice(i, 1);
         state.parryCount = (state.parryCount || 0) + 1;
         parriedThisPass += 1;
       }
     }
+    if ((state.heldPot || 0) > 0) {
+      for (const cb of state.cornerBells || []) {
+        if (segDist(cb.x, cb.y) <= halfWidth + cb.radius) bankCornerBellPot(state, cb, callbacks);
+      }
+    }
   }
 
   for (let i = state.enemies.length - 1; i >= 0; i -= 1) {
     const enemy = state.enemies[i];
-    if (isSnapCleave && bell.hitIdsThisSnap.includes(enemy.id)) {
-      continue;
-    }
-
+    if (isSnapCleave && bell.hitIdsThisSnap.includes(enemy.id)) continue;
     const hitDetected = isSnapCleave
-      ? pointToSegmentDist(
-          enemy.x,
-          enemy.y,
-          bell.snapOriginX,
-          bell.snapOriginY,
-          player.x,
-          player.y
-        ) <=
-        bell.cleaveWidth * 0.5 + enemy.radius
+      ? segDist(enemy.x, enemy.y) <= halfWidth + enemy.radius
       : Math.hypot(enemy.x - bell.x, enemy.y - bell.y) <= bell.radius + enemy.radius;
-
-    if (!hitDetected) {
-      continue;
-    }
+    if (!hitDetected) continue;
 
     if (!isSnapCleave && enemy.type === 'ward' && isHittingFrontShield(enemy, bell)) {
       enemy.shieldFlashTimer = 0.22;
@@ -180,10 +182,7 @@ export function resolveBellCleaveHits(state, callbacks = {}, isSnapCleave = fals
     if (isSnapCleave) {
       state.cleaveCount += 1;
       emitShockwaveRing(state, enemy.x, enemy.y, isPointBlank ? 86 : 62, '#FFB703');
-      state.hitstopTimer = Math.max(
-        state.hitstopTimer,
-        isPointBlank ? COMBAT_TUNING.hitstopHeavy : COMBAT_TUNING.hitstopLight
-      );
+      state.hitstopTimer = Math.max(state.hitstopTimer, isPointBlank ? COMBAT_TUNING.hitstopHeavy : COMBAT_TUNING.hitstopLight);
       addDirectionalShake(state, player.x - enemy.x, player.y - enemy.y, isPointBlank ? 9 : 6);
     } else {
       const knockAngle = Math.atan2(enemy.y - bell.y, enemy.x - bell.x);
@@ -192,9 +191,7 @@ export function resolveBellCleaveHits(state, callbacks = {}, isSnapCleave = fals
     }
 
     if (enemy.hp <= 0) {
-      if (enemy.type === 'ward') {
-        state.wardKills = (state.wardKills || 0) + 1;
-      }
+      if (enemy.type === 'ward') state.wardKills = (state.wardKills || 0) + 1;
       emitImpactBurst(state, enemy.x, enemy.y, '#F02835', 16);
       emitShockwaveRing(state, enemy.x, enemy.y, 70, '#F02835');
       state.enemies.splice(i, 1);
@@ -204,15 +201,7 @@ export function resolveBellCleaveHits(state, callbacks = {}, isSnapCleave = fals
   if (state.boss && !(isSnapCleave && bell.hitIdsThisSnap.includes(state.boss.id))) {
     const boss = state.boss;
     const bossHit = isSnapCleave
-      ? pointToSegmentDist(
-          boss.x,
-          boss.y,
-          bell.snapOriginX,
-          bell.snapOriginY,
-          player.x,
-          player.y
-        ) <=
-        bell.cleaveWidth * 0.5 + boss.coreRadius
+      ? segDist(boss.x, boss.y) <= halfWidth + boss.coreRadius
       : Math.hypot(boss.x - bell.x, boss.y - bell.y) <= bell.radius + boss.coreRadius;
 
     if (bossHit) {
@@ -229,17 +218,10 @@ export function resolveBellCleaveHits(state, callbacks = {}, isSnapCleave = fals
   }
 
   if (isSnapCleave && bell.hitIdsThisSnap.length >= 2 && hitsThisPass > 0) {
-    bell.snapCooldown = Math.max(
-      0.08,
-      bell.snapCooldown - COMBAT_TUNING.snapRefundPerMultiHit
-    );
+    bell.snapCooldown = Math.max(0.08, bell.snapCooldown - COMBAT_TUNING.snapRefundPerMultiHit);
   }
-  if (isSnapCleave && bell.hitIdsThisSnap.length >= 3) {
-    unlockFeatById(state, 'triple_clang');
-  }
-  if (hitsThisPass > 0 || parriedThisPass > 0) {
-    checkAndUnlockFeats(state);
-  }
+  if (isSnapCleave && bell.hitIdsThisSnap.length >= 3) unlockFeatById(state, 'triple_clang');
+  if (hitsThisPass > 0 || parriedThisPass > 0) checkAndUnlockFeats(state);
 }
 
 function stepSnapReelFlight(state, dt, callbacks) {
@@ -253,19 +235,11 @@ function stepSnapReelFlight(state, dt, callbacks) {
   const stepDist = (COMBAT_TUNING.snapSpeed + getModBonus(state, 'snapSpeed')) * dt;
 
   if (dist <= stepDist + 28) {
-    // Bell snaps into the Striker's hand, then rebounds back onto the opposite tether arc.
     const reboundAngle = Math.atan2(bell.snapOriginY - player.y, bell.snapOriginX - player.x) + Math.PI;
     bell.angle = reboundAngle;
-    bell.x = clamp(
-      player.x + Math.cos(reboundAngle) * (COMBAT_TUNING.tetherLength * 0.72),
-      ARENA_CONFIG.bounds.left + bell.radius,
-      ARENA_CONFIG.bounds.right - bell.radius
-    );
-    bell.y = clamp(
-      player.y + Math.sin(reboundAngle) * (COMBAT_TUNING.tetherLength * 0.72),
-      ARENA_CONFIG.bounds.top + bell.radius,
-      ARENA_CONFIG.bounds.bottom - bell.radius
-    );
+    bell.x = player.x + Math.cos(reboundAngle) * (COMBAT_TUNING.tetherLength * 0.72);
+    bell.y = player.y + Math.sin(reboundAngle) * (COMBAT_TUNING.tetherLength * 0.72);
+    clampToBounds(bell);
     bell.state = 'orbit';
     bell.angularVel = bell.angularVel >= 0 ? 4.8 : -4.8;
     emitImpactBurst(state, player.x, player.y, '#FFB703', 8);
@@ -279,36 +253,11 @@ function stepSnapReelFlight(state, dt, callbacks) {
 
 function isHittingFrontShield(enemy, bell) {
   const incomingAngle = Math.atan2(bell.y - enemy.y, bell.x - enemy.x);
-  const diff = Math.abs(normalizeAngle(incomingAngle - enemy.facingAngle));
-  return diff <= Math.PI * 0.48;
+  return Math.abs(normalizeAngle(incomingAngle - enemy.facingAngle)) <= Math.PI * 0.48;
 }
 
 function addDirectionalShake(state, dirX, dirY, magnitude) {
   const len = Math.hypot(dirX, dirY) || 1;
   state.screenShake = Math.max(state.screenShake, magnitude);
   state.shakeDir = { x: dirX / len, y: dirY / len };
-}
-
-function pointToSegmentDist(px, py, ax, ay, bx, by) {
-  const abx = bx - ax;
-  const aby = by - ay;
-  const lenSq = abx * abx + aby * aby;
-  if (lenSq <= 0.0001) {
-    return Math.hypot(px - ax, py - ay);
-  }
-  const t = clamp(((px - ax) * abx + (py - ay) * aby) / lenSq, 0, 1);
-  const cx = ax + abx * t;
-  const cy = ay + aby * t;
-  return Math.hypot(px - cx, py - cy);
-}
-
-function normalizeAngle(angle) {
-  let a = angle;
-  while (a > Math.PI) a -= Math.PI * 2;
-  while (a < -Math.PI) a += Math.PI * 2;
-  return a;
-}
-
-function clamp(value, min, max) {
-  return Math.max(min, Math.min(max, value));
 }

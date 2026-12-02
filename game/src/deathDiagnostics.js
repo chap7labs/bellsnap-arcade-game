@@ -30,6 +30,7 @@ export function recordFatalHitReason(state, sourceInfo = {}) {
     maxChain: state.maxChain,
     grazeCount: state.grazeCount,
     cleaveCount: state.cleaveCount,
+    potSpilled: state.potSpilledLast || 0,
     nearestThreatLabel: nearest ? nearest.label : 'NONE',
   };
 

@@ -1,38 +1,36 @@
 // Print-Arcade Risograph entities, 3 bosses, roster icons, and shared Canvas2D helpers.
-import { ARENA_CONFIG, COMBAT_TUNING } from './config.js';
+import { ARENA_CONFIG, BIOME_PALETTES, COMBAT_TUNING, clamp, pointToSegmentDist } from './config.js';
 
-const SPRITE_SCALE = 1.25;
+const S = 1.25;
 const FONT = 'system-ui, sans-serif';
 
 export function renderTetherAndBell(ctx, state) {
   const { player, bell, vfx } = state;
+  const over = state.chain >= 8;
 
   for (const c of vfx.cleaveCorridors) {
     drawCleaveCorridor(ctx, c.x1, c.y1, c.x2, c.y2, c.width, clamp(c.life / Math.max(0.01, c.maxLife), 0, 1), c.overdrive);
   }
   if (bell.state === 'snapping') {
-    drawCleaveCorridor(ctx, bell.snapOriginX, bell.snapOriginY, player.x, player.y, bell.cleaveWidth, 0.85, state.chain >= 8);
+    drawCleaveCorridor(ctx, bell.snapOriginX, bell.snapOriginY, player.x, player.y, bell.cleaveWidth, 0.85, over);
   }
-  drawArticulatedChain(ctx, player.x, player.y, bell.x, bell.y, state.chain >= 8);
+  drawArticulatedChain(ctx, player.x, player.y, bell.x, bell.y, over);
 
-  const isOverdrive = state.chain >= 8 || bell.cleaveActiveTimer > 0;
-  const bellAngle = Math.atan2(bell.y - player.y, bell.x - player.x) + Math.PI * 0.5;
-  const r = (bell.radius || COMBAT_TUNING.bellRadius) * SPRITE_SCALE;
-
+  const isOver = over || bell.cleaveActiveTimer > 0;
+  const r = (bell.radius || COMBAT_TUNING.bellRadius) * S;
   drawGroundShadow(ctx, bell.x, bell.y, r * 1.06, r * 0.62);
 
   ctx.save();
   ctx.translate(bell.x, bell.y);
   fillCircle(ctx, 0, 0, r + 13, 'rgba(255, 224, 130, 0.42)');
   strokeCircle(ctx, 0, 0, r + 5.5, '#FFE082', 2.6);
-  if (isOverdrive) {
+  if (isOver) {
     ctx.setLineDash([7, 5]);
     strokeCircle(ctx, 0, 0, r + 11.5, '#FFB703', 3.4);
     ctx.setLineDash([]);
   }
-
-  ctx.rotate(bellAngle);
-  drawInkStampedShape(ctx, drawBellShape, r, isOverdrive ? '#FFE082' : '#FFB703', 3.6);
+  ctx.rotate(Math.atan2(bell.y - player.y, bell.x - player.x) + Math.PI * 0.5);
+  drawInkStampedShape(ctx, drawBellShape, r, isOver ? '#FFE082' : '#FFB703', 3.6);
   drawLine(ctx, -r * 0.65, 2.5, r * 0.65, 2.5, '#B45309', 2.5);
   drawLine(ctx, -r * 0.82, 8.5, r * 0.82, 8.5, '#B45309', 2.5);
   fillCircle(ctx, -r * 0.25, -r * 0.3, 4.8, '#FFE082');
@@ -42,51 +40,44 @@ export function renderTetherAndBell(ctx, state) {
 
 export function renderStrikerSprite(ctx, state) {
   const { player } = state;
-  const r = player.radius * SPRITE_SCALE;
-  const isFurnace = state.biome === 'furnace';
+  const r = player.radius * S;
+  const isDark = Boolean((BIOME_PALETTES[state.biome] || BIOME_PALETTES.ivory).dark);
+  const accent = isDark ? '#5CE1FF' : '#60A5FA';
 
-  for (const ghost of player.ghostTrail) {
+  for (const g of player.ghostTrail) {
     ctx.save();
-    ctx.translate(ghost.x, ghost.y);
-    ctx.rotate(ghost.angle);
-    ctx.globalAlpha = clamp(ghost.life / Math.max(0.01, ghost.maxLife), 0, 1) * 0.45;
-    ctx.fillStyle = isFurnace ? '#5CE1FF' : '#1D6BFF';
+    ctx.translate(g.x, g.y);
+    ctx.rotate(g.angle);
+    ctx.globalAlpha = clamp(g.life / Math.max(0.01, g.maxLife), 0, 1) * 0.45;
+    ctx.fillStyle = isDark ? '#5CE1FF' : '#1D6BFF';
+    ctx.strokeStyle = isDark ? '#FFFFFF' : '#60A5FA';
+    ctx.lineWidth = 2.4;
     drawStrikerBodyPath(ctx, 0, 0, r);
     ctx.fill();
-    ctx.strokeStyle = isFurnace ? '#FFFFFF' : '#60A5FA';
-    ctx.lineWidth = 2.4;
     ctx.stroke();
     ctx.restore();
   }
 
   drawGroundShadow(ctx, player.x, player.y, r * 1.08, r * 0.62);
-
   ctx.save();
   ctx.translate(player.x, player.y);
 
-  if (isFurnace) {
+  if (isDark) {
     fillCircle(ctx, 0, 0, r + 12, 'rgba(92, 225, 255, 0.36)');
     strokeCircle(ctx, 0, 0, r + 7, '#5CE1FF', 3.2);
     strokeCircle(ctx, 0, 0, r + 4, '#FFFFFF', 1.8);
   }
-  if (player.isDashing) {
-    strokeCircle(ctx, 0, 0, r + 11, isFurnace ? '#FFFFFF' : '#60A5FA', 3.2);
-  }
-  if (player.invulnTimer > 0 && !player.isDashing && Math.floor(state.elapsedTime * 18) % 2 === 1) {
-    ctx.globalAlpha = 0.52;
-  }
+  if (player.isDashing) strokeCircle(ctx, 0, 0, r + 11, isDark ? '#FFFFFF' : '#60A5FA', 3.2);
+  if (player.invulnTimer > 0 && !player.isDashing && Math.floor(state.elapsedTime * 18) % 2 === 1) ctx.globalAlpha = 0.52;
 
   ctx.rotate(player.aimAngle);
-  drawInkStampedShape(ctx, (c, ox, oy, rad) => drawPolyPoints(c, ox - 6, oy, [[0, -5], [-rad * 1.4, -9], [-rad * 0.95, 0], [-rad * 1.4, 9], [0, 5]]), r, isFurnace ? '#5CE1FF' : '#60A5FA', 3.4);
+  drawInkStampedShape(ctx, (c, ox, oy, rad) => drawPolyPoints(c, ox - 6, oy, [[0, -5], [-rad * 1.4, -9], [-rad * 0.95, 0], [-rad * 1.4, 9], [0, 5]]), r, accent, 3.4);
   drawInkStampedShape(ctx, drawStrikerBodyPath, r, '#1D6BFF', 3.8);
-
   drawLine(ctx, r * 0.82, 0, -r * 0.35, -r * 0.68, '#FFFFFF', 2);
   drawLine(ctx, r * 0.82, 0, -r * 0.35, r * 0.68, '#FFFFFF', 2);
   fillStrokePoly(ctx, 0, 0, [[r * 0.72, 0], [1, -7.8], [3.5, 0], [1, 7.8]], '#FFFFFF', 2.4);
-
-  const pipColor = isFurnace ? '#5CE1FF' : '#60A5FA';
-  fillCircle(ctx, r + 8, 0, 3, pipColor);
-  fillCircle(ctx, r + 15, 0, 2, pipColor);
+  fillCircle(ctx, r + 8, 0, 3, accent);
+  fillCircle(ctx, r + 15, 0, 2, accent);
   ctx.restore();
 }
 
@@ -95,48 +86,45 @@ export function renderEnemySprites(ctx, state) {
     ctx.save();
     ctx.translate(proj.x, proj.y);
     ctx.rotate(Math.atan2(proj.vy, proj.vx));
-    ctx.fillStyle = '#14161F';
-    ctx.beginPath();
-    ctx.ellipse(2, 2, proj.radius + 3, proj.radius * 0.85, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = '#F02835';
-    ctx.strokeStyle = '#14161F';
-    ctx.lineWidth = 2.4;
-    ctx.beginPath();
-    ctx.ellipse(0, 0, proj.radius + 3, proj.radius * 0.85, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
+    for (const [ox, fill, stroke] of [[2, '#14161F', null], [0, '#F02835', '#14161F']]) {
+      ctx.fillStyle = fill;
+      ctx.beginPath();
+      ctx.ellipse(ox, ox, proj.radius + 3, proj.radius * 0.85, 0, 0, Math.PI * 2);
+      ctx.fill();
+      if (stroke) {
+        ctx.strokeStyle = stroke;
+        ctx.lineWidth = 2.4;
+        ctx.stroke();
+      }
+    }
     fillCircle(ctx, 1.5, 0, proj.radius * 0.42, '#FFE082');
     ctx.restore();
   }
 
-  const isFurnace = state.biome === 'furnace';
-  const taggedTypes = new Set();
+  const isDark = Boolean((BIOME_PALETTES[state.biome] || BIOME_PALETTES.ivory).dark);
+  const tagged = new Set();
 
   for (const enemy of state.enemies) {
-    const r = enemy.radius * SPRITE_SCALE;
+    const r = enemy.radius * S;
     ctx.save();
     ctx.translate(enemy.x, enemy.y);
     drawGroundShadow(ctx, 0, 0, r * 1.05, r * 0.62);
     drawSingleEnemy(ctx, enemy);
     if (enemy.hp < enemy.maxHp) {
-      const startX = -(enemy.maxHp * 11 - 3) * 0.5;
+      const sx = -(enemy.maxHp * 11 - 3) * 0.5;
       for (let i = 0; i < enemy.maxHp; i += 1) {
-        fillStrokeRect(ctx, startX + i * 11, r + 10, 8, 4.5, i < enemy.hp ? '#F02835' : '#262C40', '#14161F', 1.5);
+        fillStrokeRect(ctx, sx + i * 11, r + 10, 8, 4.5, i < enemy.hp ? '#F02835' : '#262C40', '#14161F', 1.5);
       }
     }
     ctx.restore();
 
-    if (
-      enemy.hp === enemy.maxHp &&
-      !taggedTypes.has(enemy.type) &&
-      Math.hypot(enemy.x - state.player.x, enemy.y - state.player.y) >= 112 &&
-      !isEnemyInSnapCorridor(state, enemy)
-    ) {
-      taggedTypes.add(enemy.type);
-      drawArchetypeTag(ctx, enemy, r, isFurnace);
+    if (enemy.hp === enemy.maxHp && !tagged.has(enemy.type) && Math.hypot(enemy.x - state.player.x, enemy.y - state.player.y) >= 112 && !isEnemyInSnapCorridor(state, enemy)) {
+      tagged.add(enemy.type);
+      drawArchetypeTag(ctx, enemy, r, isDark);
     }
   }
+
+  drawLockedThreatCountdown(ctx, state);
 }
 
 export function renderClockworkKiln(ctx, state) {
@@ -226,6 +214,26 @@ export function drawShadowCard(ctx, rect, fill, stroke, lineWidth, radius, offse
   drawBox(ctx, rect, fill, stroke, lineWidth, radius);
 }
 
+export function drawBubbleBox(ctx, bx, by, bw, bh, rad, tailLeftX, tailTipX, tailTipY, tailRightX) {
+  const trace = (ox, oy) => {
+    drawRoundedRect(ctx, bx + ox, by + oy, bw, bh, rad);
+    ctx.moveTo(tailLeftX + ox, by + bh + oy - 2);
+    ctx.lineTo(tailTipX + ox, tailTipY + oy);
+    ctx.lineTo(tailRightX + ox, by + bh + oy - 2);
+  };
+  ctx.fillStyle = '#14161F';
+  trace(3, 3);
+  ctx.fill();
+  ctx.strokeStyle = '#14161F';
+  ctx.lineWidth = 6;
+  ctx.lineJoin = 'round';
+  trace(0, 0);
+  ctx.stroke();
+  ctx.fillStyle = '#FDF8EC';
+  trace(0, 0);
+  ctx.fill();
+}
+
 export function drawPolygonPath(ctx, ox, oy, r, sides, rotOffset) {
   ctx.beginPath();
   for (let i = 0; i < sides; i += 1) {
@@ -293,8 +301,13 @@ export function drawLabel(ctx, text, x, y, size, fill, align = 'center', weight 
   ctx.fillText(text, x, y);
 }
 
-export function clamp(value, min, max) {
-  return Math.max(min, Math.min(max, value));
+export function textWidth(ctx, text, size, weight = 900) {
+  ctx.font = `${weight} ${size}px ${FONT}`;
+  return ctx.measureText(text).width;
+}
+
+export function formatPoints(score) {
+  return Math.max(0, Math.floor(score || 0)).toLocaleString('en-US');
 }
 
 function drawBossBody(ctx, boss, elapsed) {
@@ -379,7 +392,7 @@ function drawBossCoreEye(ctx, rad, phase, elapsed) {
 }
 
 function drawSingleEnemy(ctx, enemy) {
-  const r = enemy.radius * SPRITE_SCALE;
+  const r = enemy.radius * S;
   const flash = enemy.hitFlashTimer > 0;
 
   if (enemy.type === 'skitter') {
@@ -409,17 +422,18 @@ function drawSingleEnemy(ctx, enemy) {
   if (enemy.type === 'mortar') {
     drawInkStampedShape(ctx, (c, ox, oy, rad) => drawPolygonPath(c, ox, oy, rad, 8, Math.PI / 8), r, flash ? '#FFE082' : '#A81420', 3.6);
     for (let i = 0; i < 4; i += 1) {
-      ctx.save();
-      ctx.rotate(Math.PI / 4 + (i * Math.PI) / 2);
-      fillStrokeRect(ctx, r * 0.52, -4, r * 0.34, 8, '#FFB703', '#14161F', 2);
-      ctx.restore();
-      ctx.save();
-      ctx.rotate((i * Math.PI) / 2);
-      fillStrokeRect(ctx, r * 0.44, -3.5, r * 0.38, 7, '#F02835', '#14161F', 2);
-      ctx.restore();
+      for (const [ang, x, y, w, h, col] of [
+        [Math.PI / 4 + (i * Math.PI) / 2, r * 0.52, -4, r * 0.34, 8, '#FFB703'],
+        [(i * Math.PI) / 2, r * 0.44, -3.5, r * 0.38, 7, '#F02835'],
+      ]) {
+        ctx.save();
+        ctx.rotate(ang);
+        fillStrokeRect(ctx, x, y, w, h, col, '#14161F', 2);
+        ctx.restore();
+      }
     }
     fillStrokeCircle(ctx, 0, 0, r * 0.48, '#FFB703', 2.6);
-    fillCircle(ctx, 0, 0, r * 0.30, '#F02835');
+    fillCircle(ctx, 0, 0, r * 0.3, '#F02835');
     fillCircle(ctx, 0, 0, r * 0.14, '#FFE082');
     return;
   }
@@ -429,10 +443,10 @@ function drawSingleEnemy(ctx, enemy) {
   drawLine(ctx, -r * 0.25, -r * 0.56, -r * 0.25, r * 0.56, '#14161F', 2);
   fillCircle(ctx, -r * 0.42, 0, 5.8, '#FF6B5B');
 
+  ctx.lineCap = 'round';
   for (const [col, lw] of [['#14161F', 12.5], [enemy.shieldFlashTimer > 0 ? '#FFFFFF' : '#1D6BFF', 7]]) {
     ctx.strokeStyle = col;
     ctx.lineWidth = lw;
-    ctx.lineCap = 'round';
     ctx.beginPath();
     ctx.arc(0, 0, r + 2.5, -Math.PI * 0.48, Math.PI * 0.48);
     ctx.stroke();
@@ -442,43 +456,67 @@ function drawSingleEnemy(ctx, enemy) {
   ctx.beginPath();
   ctx.arc(0, 0, r + 4, -Math.PI * 0.34, Math.PI * 0.26);
   ctx.stroke();
-
   for (const ang of [-0.92, 0, 0.92]) {
     fillStrokeCircle(ctx, Math.cos(ang) * (r + 2.5), Math.sin(ang) * (r + 2.5), 2.5, '#FFB703', 1.6);
   }
 }
 
-function drawArchetypeTag(ctx, enemy, r, isFurnace) {
+function drawArchetypeTag(ctx, enemy, r, isDark) {
   const label = enemy.displayName || String(enemy.type || '').toUpperCase();
   ctx.save();
-  ctx.font = `800 10px ${FONT}`;
-  const pw = Math.ceil(ctx.measureText(label).width + 12);
+  const pw = Math.ceil(textWidth(ctx, label, 10, 800) + 12);
   const ph = 17;
   const { bounds } = ARENA_CONFIG;
   const px = clamp(enemy.x - pw * 0.5, bounds.left + 6, bounds.right - pw - 6);
   const py = enemy.y + r + ph + 10 > bounds.bottom ? enemy.y - r - ph - 6 : enemy.y + r + 7;
+  drawBox(ctx, { x: px, y: py, w: pw, h: ph }, isDark ? '#0E1529' : 'rgba(253, 248, 236, 0.92)', isDark ? '#FFB703' : '#14161F', 1.5, 4);
+  drawLabel(ctx, label, px + pw * 0.5, py + ph * 0.5 + 0.5, 10, isDark ? '#F5EEE0' : '#14161F', 'center', 800);
+  ctx.restore();
+}
 
-  drawBox(ctx, { x: px, y: py, w: pw, h: ph }, isFurnace ? '#0E1529' : 'rgba(253, 248, 236, 0.92)', isFurnace ? '#FFB703' : '#14161F', 1.5, 4);
-  drawLabel(ctx, label, px + pw * 0.5, py + ph * 0.5 + 0.5, 10, isFurnace ? '#F5EEE0' : '#14161F', 'center', 800);
+function drawLockedThreatCountdown(ctx, state) {
+  let target = null;
+  let bestDist = Infinity;
+  for (const e of state.enemies) {
+    if (e.type === 'lancer' && e.telegraphTimer > 0) {
+      const d = Math.hypot(e.x - state.player.x, e.y - state.player.y);
+      if (d < bestDist) {
+        bestDist = d;
+        target = { x: e.x, y: e.y, r: e.radius * S, rem: e.telegraphTimer };
+      }
+    }
+  }
+  let bestMortar = null;
+  let minRem = Infinity;
+  for (const m of state.mortars || []) {
+    const rem = Math.max(0, (m.fuse || 1) - (m.elapsed || 0));
+    if (rem > 0 && rem < minRem) {
+      minRem = rem;
+      bestMortar = m;
+    }
+  }
+  if (bestMortar && (!target || Math.hypot(bestMortar.x - state.player.x, bestMortar.y - state.player.y) < bestDist)) {
+    target = { x: bestMortar.x, y: bestMortar.y, r: bestMortar.radius || 56, rem: minRem };
+  }
+  if (!target) return;
+
+  const { bounds } = ARENA_CONFIG;
+  const bw = 42;
+  const bh = 18;
+  const rightX = target.x + target.r + 8;
+  const bx = rightX + bw <= bounds.right - 6 ? rightX : clamp(target.x - target.r - bw - 8, bounds.left + 6, bounds.right - bw - 6);
+  const by = clamp(target.y - bh * 0.5, bounds.top + 6, bounds.bottom - bh - 6);
+  ctx.save();
+  drawBox(ctx, { x: bx, y: by, w: bw, h: bh }, '#F02835', '#14161F', 2, 5);
+  drawLabel(ctx, `${target.rem.toFixed(2)}s`, bx + bw * 0.5, by + bh * 0.5 + 0.5, 11, '#FFFFFF');
   ctx.restore();
 }
 
 function isEnemyInSnapCorridor(state, enemy) {
   const { bell, player, vfx } = state;
   const pad = enemy.radius + 14;
-  if (bell.state === 'snapping' && distToSeg(enemy.x, enemy.y, bell.snapOriginX, bell.snapOriginY, player.x, player.y) <= (bell.cleaveWidth || 42) + pad) {
-    return true;
-  }
-  return vfx.cleaveCorridors.some((c) => c.life > 0.08 && distToSeg(enemy.x, enemy.y, c.x1, c.y1, c.x2, c.y2) <= c.width + pad);
-}
-
-function distToSeg(px, py, ax, ay, bx, by) {
-  const dx = bx - ax;
-  const dy = by - ay;
-  const lenSq = dx * dx + dy * dy;
-  if (lenSq <= 0.001) return Math.hypot(px - ax, py - ay);
-  const t = clamp(((px - ax) * dx + (py - ay) * dy) / lenSq, 0, 1);
-  return Math.hypot(px - (ax + dx * t), py - (ay + dy * t));
+  if (bell.state === 'snapping' && pointToSegmentDist(enemy.x, enemy.y, bell.snapOriginX, bell.snapOriginY, player.x, player.y) <= (bell.cleaveWidth || 42) + pad) return true;
+  return vfx.cleaveCorridors.some((c) => c.life > 0.08 && pointToSegmentDist(enemy.x, enemy.y, c.x1, c.y1, c.x2, c.y2) <= c.width + pad);
 }
 
 function drawInkStampedShape(ctx, pathFn, r, fillColor, lineWidth) {

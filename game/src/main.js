@@ -1,5 +1,5 @@
 // Main fixed-timestep arcade loop, phase controller, audio/VFX wiring, and QA bridge.
-import { ARENA_CONFIG, RISK_SCORE_TABLE } from './config.js';
+import { ARENA_CONFIG, RISK_SCORE_TABLE, getCourtForWave } from './config.js';
 import { createGameState, resetRunState, recordWaveSnapshot, saveHighScoreEntry } from './state.js';
 import { createInputController, sampleSameFrameInput, consumeBufferedAction } from './input.js';
 import { stepTetherBellPhysics, triggerSnapReel } from './tetherBell.js';
@@ -130,12 +130,9 @@ export function stepArcadeFrame(state, input, dt, audio = null, controller = nul
     audio.toggleMute();
   }
 
-  if (state.featToast) {
-    state.featToast.timer -= dt;
-    if (state.featToast.timer <= 0) {
-      state.featToast = null;
-    }
-  }
+  tickToast(state, 'featToast', dt);
+  tickToast(state, 'temperToast', dt);
+  tickToast(state, 'lastMathNote', dt);
 
   if (state.phase === 'title') {
     state.elapsedTime += dt;
@@ -231,7 +228,7 @@ export function stepArcadeFrame(state, input, dt, audio = null, controller = nul
     }
   }
 
-  stepPlayerMovement(state, input, dt);
+  stepPlayerMovement(state, input, dt, callbacks);
   stepTetherBellPhysics(state, dt, callbacks);
   stepEnemyTelegraphs(state, dt, callbacks);
   stepKilnBossPhase(state, dt, callbacks);
@@ -273,7 +270,9 @@ function advanceToNextWave(state) {
   state.waveDamaged = false;
   state.phase = 'playing';
   const runCfg = configureRunForMode(state);
-  spawnWaveFormation(state, state.wave + (runCfg.bossRush ? 5 : 1));
+  const nextWave = state.wave + (runCfg.bossRush ? 5 : 1);
+  spawnWaveFormation(state, nextWave);
+  state.biome = getCourtForWave(state.wave);
 }
 
 export function instantRestartRun(state, audio = null, seed, controller = null) {
@@ -283,6 +282,10 @@ export function instantRestartRun(state, audio = null, seed, controller = null) 
   const nextSeed = typeof seed === 'number' ? seed : runCfg.seed;
 
   const nextState = resetRunState(state, nextSeed);
+  if (runCfg.maxLives) {
+    nextState.maxLives = runCfg.maxLives;
+    nextState.lives = runCfg.maxLives;
+  }
   nextState.uiRects = {};
   if (controller) {
     controller.edgeQueue.clear();
@@ -293,6 +296,7 @@ export function instantRestartRun(state, audio = null, seed, controller = null) 
     audio.unlock();
   }
   spawnWaveFormation(nextState, runCfg.startWave);
+  nextState.biome = getCourtForWave(nextState.wave);
   return nextState;
 }
 
@@ -396,6 +400,10 @@ function buildQaSnapshot(state, audio) {
     chain: state.chain,
     lives: state.lives,
     credits: state.credits,
+    heldPot: state.heldPot,
+    carryMult: state.carryMult,
+    bankCount: state.bankCount,
+    potSpilledLast: state.potSpilledLast,
     enemiesCount: state.enemies.length,
     hasBoss: Boolean(state.boss),
     activeMods: (state.activeMods || []).map((mod) => mod.id),
@@ -404,6 +412,12 @@ function buildQaSnapshot(state, audio) {
     muted: Boolean(audio && audio.muted),
     fatalReport: state.fatalReport,
   };
+}
+
+function tickToast(state, key, dt) {
+  if (!state[key]) return;
+  state[key].timer -= dt;
+  if (state[key].timer <= 0) state[key] = null;
 }
 
 function isPointInRect(px, py, rect) {
